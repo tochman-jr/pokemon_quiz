@@ -1,6 +1,6 @@
 import { useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Star, Zap, Eye, SkipForward, LogOut, WifiOff } from 'lucide-react'
+import { Star, Zap, Eye, SkipForward, LogOut } from 'lucide-react'
 import PokemonImage from '../PokemonImage'
 import FeedbackMessage from '../FeedbackMessage'
 
@@ -14,23 +14,23 @@ export default function MultiplayerGame({
   answered,
   firstCorrect,
   players,
-  playerName,
+  userId,
   isHost,
   onSubmit,
   onReveal,
   onSkip,
   onQuit,
+  onLeave,
   questionIndex,
   gameMode,
   options,
-  hostLeft,
 }) {
   const inputRef = useRef(null)
   const showSilhouette = phase === 'silhouette'
 
   useEffect(() => {
     if (!answered) inputRef.current?.focus()
-  }, [answered, pokemon])
+  }, [answered, pokemon?.id])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -44,27 +44,13 @@ export default function MultiplayerGame({
   return (
     <div className="flex flex-col items-center gap-4 px-4 py-6 w-full max-w-lg mx-auto">
 
-      {/* Host-left banner */}
-      <AnimatePresence>
-        {hostLeft && (
-          <motion.div
-            initial={{ opacity: 0, y: -16 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full flex items-center gap-3 bg-red-950/80 border border-red-600/50 rounded-2xl px-5 py-3"
-          >
-            <WifiOff className="w-5 h-5 text-red-400 shrink-0" />
-            <p className="font-nunito font-700 text-red-300 text-sm flex-1">The host disconnected. Results won’t be saved.</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Leaderboard */}
       <div className="flex gap-2 flex-wrap justify-center w-full">
         {sorted.map((p, i) => (
           <div
-            key={p.name}
+            key={p.id}
             className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-nunito font-700
-              ${p.name === playerName ? 'bg-poke-yellow text-poke-navy' : 'bg-poke-dark-blue text-white border border-poke-blue/30'}`}
+              ${p.id === userId ? 'bg-poke-yellow text-poke-navy' : 'bg-poke-dark-blue text-white border border-poke-blue/30'}`}
           >
             <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bangers text-xs shrink-0
               ${ i === 0 ? 'bg-yellow-400 text-yellow-900' : i === 1 ? 'bg-gray-300 text-gray-700' : i === 2 ? 'bg-amber-600 text-white' : 'bg-poke-navy text-blue-300' }`}>
@@ -165,7 +151,7 @@ export default function MultiplayerGame({
           </form>
         )}
 
-        {answered && !feedback?.startsWith('correct') && (
+        {answered && feedback !== 'skipped' && !pokemon?.number && (
           <p className="text-center font-nunito text-blue-300 text-sm mt-4 animate-pulse">
             Waiting for others…
           </p>
@@ -207,6 +193,13 @@ export default function MultiplayerGame({
           </div>
         )}
       </motion.div>
+
+      <button
+        onClick={onLeave}
+        className="font-nunito text-blue-300 text-sm hover:text-white transition-colors"
+      >
+        ← Leave room
+      </button>
     </div>
   )
 }

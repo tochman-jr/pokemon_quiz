@@ -48,14 +48,16 @@ function maxErrors(nameLength) {
 
 /**
  * Returns true if the user's answer is close enough to the correct name.
+ * An answer that is exactly another Pokémon's name is wrong, not a typo.
  * @param {string} userAnswer
  * @param {string} correctName
+ * @param {string[]} allNames every name in the quiz
  */
-export function isAnswerCorrect(userAnswer, correctName) {
+export function isAnswerCorrect(userAnswer, correctName, allNames) {
   const a = normalise(userAnswer)
   const b = normalise(correctName)
   if (!a) return false
   if (a === b) return true
-  const dist = levenshtein(a, b)
-  return dist <= maxErrors(b.length)
+  if (allNames.some((name) => normalise(name) === a)) return false
+  return levenshtein(a, b) <= maxErrors(b.length)
 }

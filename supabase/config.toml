@@ -1,0 +1,7 @@
+# Only the quiz's function. The project is shared with other games, so never run
+# `supabase config push`: it would overwrite their settings with defaults.
+project_id = "pokemon-quiz"
+
+[functions.quiz-game]
+# The function checks the session itself, against the project's public signing keys.
+verify_jwt = false

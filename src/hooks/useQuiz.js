@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
-import { isAnswerCorrect } from '../lib/fuzzyMatch'
+import { isAnswerCorrect } from '../../supabase/functions/_shared/fuzzyMatch'
 import { sounds } from '../lib/sounds'
 
 const FEEDBACK_DURATION = 2000
@@ -59,6 +59,8 @@ export function useQuiz() {
   })
   const [streakMilestone, setStreakMilestone] = useState(null)
   const [roundComplete, setRoundComplete] = useState(false)
+  const [isNewBest, setIsNewBest] = useState(false)
+  const nextTimerRef = useRef(null) // moves on after the feedback
 
   // ── game mode ─────────────────────────────────────────────────────────────
   const [gameMode, setGameMode] = useState('open') // 'open' | 'choice'
@@ -70,13 +72,12 @@ export function useQuiz() {
   const generationRef                           = useRef('gen1')
   const [questionCount, setQuestionCountState] = useState(20)      // 0 = all in pool
   const questionCountRef                        = useRef(20)
-  const roundSizeRef                            = useRef(20)
 
   const buildQueue = useCallback((fullList, gen, count) => {
+    clearTimeout(nextTimerRef.current)
     const filtered = filterByGeneration(fullList, gen)
     const shuffled = [...filtered].sort(() => Math.random() - 0.5)
     const q = count > 0 ? shuffled.slice(0, Math.min(count, shuffled.length)) : shuffled
-    roundSizeRef.current = q.length
     setQueue(q)
     setPokemon(q[0] ?? null)
     setPhase('silhouette')
@@ -92,12 +93,12 @@ export function useQuiz() {
     setError(null)
     try {
       const { data, error: dbError } = await supabase
-        .from('pokemons')
+        .from('quiz_pokemons')
         .select('id, number, name, image_url')
         .order('number', { ascending: true })
 
       if (dbError) throw dbError
-      if (!data || data.length === 0) throw new Error('No Pokemon found in database. Run "npm run scrape" first.')
+      if (!data || data.length === 0) throw new Error('No Pokemon found in database. Run "npm run import-pokemon" first.')
 
       setAllPokemon(data) // keep full unshuffled pool for background decoration
       allPokemonRef.current = data
@@ -109,23 +110,19 @@ export function useQuiz() {
     }
   }, [buildQueue])
 
-  const nextPokemon = useCallback(() => {
-    setQueue((prev) => {
-      if (prev.length <= 1) {
-        // Queue depleted — reshuffle the full filtered pool
-        const filtered = filterByGeneration(allPokemonRef.current, generationRef.current)
-        const reshuffled = [...filtered].sort(() => Math.random() - 0.5)
-        setPokemon(reshuffled[0])
-        return reshuffled.slice(1)
-      }
-      setPokemon(prev[1])
-      return prev.slice(1)
-    })
+  /** Shows the next question, or the summary after the last one. */
+  const nextQuestion = useCallback(() => {
+    if (queue.length <= 1) {
+      setRoundComplete(true)
+      return
+    }
+    setQueue(queue.slice(1))
+    setPokemon(queue[1])
     setAnswer('')
     setFeedback(null)
     setRevealed(false)
     setPhase('silhouette')
-  }, [])
+  }, [queue])
 
   // Regenerate MC options whenever the current pokemon changes
   useEffect(() => {
@@ -168,7 +165,9 @@ export function useQuiz() {
     (userAnswer) => {
       if (feedback !== null || !pokemon) return // already answered
 
-      const isCorrect = isAnswerCorrect(userAnswer, pokemon.name)
+      const isCorrect = gameModeRef.current === 'choice'
+        ? userAnswer === pokemon.name
+        : isAnswerCorrect(userAnswer, pokemon.name, allPokemonRef.current.map((p) => p.name))
       sounds[isCorrect ? 'correct' : 'wrong']()
 
       const pointsEarned = isCorrect ? (phase === 'silhouette' ? 3 : 1) : 0
@@ -197,11 +196,9 @@ export function useQuiz() {
         localStorage.setItem('pokequiz-best', JSON.stringify(updated))
       }
 
-      setTimeout(() => {
-        nextPokemon()
-      }, FEEDBACK_DURATION)
+      nextTimerRef.current = setTimeout(nextQuestion, FEEDBACK_DURATION)
     },
-    [feedback, pokemon, phase, nextPokemon, streak, bestScore]
+    [feedback, pokemon, phase, nextQuestion, streak, bestScore]
   )
 
   const revealImage = useCallback(() => {
@@ -215,20 +212,11 @@ export function useQuiz() {
     setRevealed(true)
     setScore((prev) => ({ ...prev, total: prev.total + 1 }))
     setStreak(0)
-    setTimeout(() => {
-      nextPokemon()
-    }, FEEDBACK_DURATION)
-  }, [feedback, nextPokemon])
-
-  const startGame = useCallback(() => {
-    setScore({ points: 0, correct: 0, total: 0 })
-    setStreak(0)
-    setPhase('silhouette')
-    setRoundComplete(false)
-    setGameStarted(true)
-  }, [])
+    nextTimerRef.current = setTimeout(nextQuestion, FEEDBACK_DURATION)
+  }, [feedback, nextQuestion])
 
   const exitGame = useCallback(() => {
+    clearTimeout(nextTimerRef.current)
     setGameStarted(false)
   }, [])
 
@@ -239,17 +227,24 @@ export function useQuiz() {
     buildQueue(allPokemonRef.current, generationRef.current, questionCountRef.current)
   }, [buildQueue])
 
-  // Trigger round summary when all questions are answered
+  const startGame = useCallback(() => {
+    startNewRound()
+    setGameStarted(true)
+  }, [startNewRound])
+
+  // Save a new personal best when the round ends
   useEffect(() => {
-    if (score.total > 0 && score.total >= roundSizeRef.current && !roundComplete) {
-      setRoundComplete(true)
-      if (score.points > (bestScore.points ?? 0)) {
-        const updated = { points: score.points, streak: Math.max(bestScore.streak ?? 0, streak) }
-        setBestScore(updated)
-        localStorage.setItem('pokequiz-best', JSON.stringify(updated))
-      }
+    if (!roundComplete) return
+    const beaten = score.points > (bestScore.points ?? 0)
+    setIsNewBest(beaten)
+    if (beaten) {
+      const updated = { ...bestScore, points: score.points }
+      setBestScore(updated)
+      localStorage.setItem('pokequiz-best', JSON.stringify(updated))
     }
-  }, [score.total]) // intentionally omit others — only fires on total change
+  }, [roundComplete]) // intentionally omit others: judged once per round
+
+  useEffect(() => () => clearTimeout(nextTimerRef.current), [])
 
   useEffect(() => {
     loadPokemon()
@@ -282,6 +277,7 @@ export function useQuiz() {
     bestScore,
     streakMilestone,
     roundComplete,
+    isNewBest,
     gameMode,
     setGameMode: changeGameMode,
     options,

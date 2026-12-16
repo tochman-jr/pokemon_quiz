@@ -42,7 +42,7 @@ export const sounds = {
   /** Play the correct-answer audio file */
   correct: () => {
     try {
-      const audio = new Audio('/12_3.mp3')
+      const audio = new Audio(`${import.meta.env.BASE_URL}12_3.mp3`)
       audio.volume = 0.5
       audio.play().catch(() => {})
     } catch {
@@ -53,7 +53,7 @@ export const sounds = {
   /** Play the wrong-answer audio file */
   wrong: () => {
     try {
-      const audio = new Audio('/bumpintowall_X5CNQPB.mp3')
+      const audio = new Audio(`${import.meta.env.BASE_URL}bumpintowall_X5CNQPB.mp3`)
       audio.volume = 0.5
       audio.play().catch(() => {})
     } catch {

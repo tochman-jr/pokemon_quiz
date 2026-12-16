@@ -26,7 +26,7 @@ export default function FloatingSilhouettes({ pool: poolProp }) {
       return
     }
     supabase
-      .from('pokemons')
+      .from('quiz_pokemons')
       .select('id, image_url')
       .then(({ data }) => {
         if (data && data.length > 0) {
