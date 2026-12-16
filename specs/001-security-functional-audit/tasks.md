@@ -122,7 +122,7 @@
 - [x] T039 Owner: enable GitHub Pages, and add the URL and publishable key as repository secrets for .github/workflows/deploy.yml
 - [x] T040 Describe the Supabase game flow, and record the remaining part of S9, in ARCHITECTURE.md
 - [x] T041 Run every step in specs/001-security-functional-audit/quickstart.md against the live backend, with separate browser sessions as the TV and phones
-- [ ] T042 Owner: repeat steps 5-7 of specs/001-security-functional-audit/quickstart.md with a real TV and real phones
+- [x] T042 Owner: repeat steps 5-7 of specs/001-security-functional-audit/quickstart.md with a real TV and real phones
 
 ---
 
@@ -157,4 +157,4 @@ After T001 and T002:
 - [x] T047 Record the remaining part of S9 and correct the outdated component descriptions in ARCHITECTURE.md per T040 (partial)
 - [x] T048 Test all 251 names against each other in tests/fuzzyMatch.test.js per SC-006 (partial)
 - [x] T049 Record party mode's entry on the start page in spec.md, as requested by the owner, per US2 (unrequested)
-- [ ] T050 Deploy the updated `quiz-game` function and site, then check T044-T046 against the live backend, per FR-010 and FR-020 (partial)
+- [x] T050 Deploy the updated `quiz-game` function and site, then check T044-T046 against the live backend, per FR-010 and FR-020 (partial)
