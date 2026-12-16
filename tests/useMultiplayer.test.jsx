@@ -148,7 +148,7 @@ test('leaving from the results gives a fresh start', async () => {
   await tick(2000)
   expect(asked('leave')).toHaveLength(1)
   expect(h.removed).toBe(1)
-  fireEvent.click(screen.getByRole('button', { name: /MULTIPLAYER/ }))
+  fireEvent.click(screen.getByRole('button', { name: /WITH FRIENDS/ }))
   await tick(2000)
   screen.getByRole('button', { name: /CREATE ROOM/ })
 })
@@ -156,7 +156,7 @@ test('leaving from the results gives a fresh start', async () => {
 test('the party screen plays through, without showing the name early', async () => {
   const players = [{ id: 'a', name: 'Sam', points: 3, correct: 1, total: 1, answered: true }, { id: 'b', name: 'Sam', points: 0, correct: 0, total: 0, answered: false }]
   h.replies.create = { state: game(1, { players: [] }) }
-  render(<TvHostView />)
+  render(<MemoryRouter><TvHostView /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: /CREATE ROOM/ }))
   await tick(2000)
   h.channels[0].emit(game(2, { players }))
@@ -171,4 +171,13 @@ test('the party screen plays through, without showing the name early', async () 
   h.channels[0].emit(game(4, { players, status: 'playing', question: question({ phase: 'answer', name: 'Mew', number: 151, nextAt: iso(2500) }) }))
   await tick(500)
   screen.getByText('MEW')
+})
+
+test('party mode opens from the start page, and Back returns', async () => {
+  render(<MemoryRouter><App /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: /PARTY MODE/ }))
+  await tick(500)
+  fireEvent.click(screen.getByRole('link', { name: /Back/ }))
+  await tick(500)
+  screen.getByRole('button', { name: /SOLO/ })
 })

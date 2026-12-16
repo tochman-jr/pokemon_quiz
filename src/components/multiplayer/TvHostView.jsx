@@ -9,10 +9,11 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Star, Trophy, Eye, SkipForward, LogOut, Users, Type,
-  Hash, Globe, Play, Tv2, CheckCircle2, RotateCcw, Target,
+  Hash, Globe, Maximize, ArrowLeft, Play, Tv2, CheckCircle2, RotateCcw, Target,
 } from 'lucide-react'
 import { useMultiplayer } from '../../hooks/useMultiplayer'
 
@@ -96,10 +97,10 @@ function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCoun
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
-      className="flex flex-1 overflow-hidden"
+      className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden"
     >
       {/* Left — branding */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 px-16 border-r border-poke-blue/20">
+      <div className="lg:flex-1 flex flex-col items-center justify-center gap-6 px-6 pt-8 lg:px-16 lg:pt-0 lg:border-r border-poke-blue/20">
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -108,19 +109,28 @@ function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCoun
         >
           <div className="relative">
             <div className="absolute inset-0 rounded-full bg-poke-yellow/20 blur-3xl scale-150" />
-            <Tv2 className="relative w-24 h-24 text-poke-yellow drop-shadow-[0_0_30px_rgba(250,204,21,0.6)]" />
+            <Tv2 className="relative w-14 h-14 lg:w-24 lg:h-24 text-poke-yellow drop-shadow-[0_0_30px_rgba(250,204,21,0.6)]" />
           </div>
-          <h1 className="font-bangers text-8xl text-poke-yellow tracking-widest drop-shadow-[0_0_40px_rgba(250,204,21,0.4)] text-center leading-none">
-            PARTY HOST
+          <h1 className="font-bangers text-5xl lg:text-8xl text-poke-yellow tracking-widest drop-shadow-[0_0_40px_rgba(250,204,21,0.4)] text-center leading-none">
+            PARTY MODE
           </h1>
-          <p className="font-nunito text-blue-300 text-xl text-center max-w-md">
-            Configure your game, create a room, then let your friends scan the QR code to join.
+          <ol className="hidden lg:flex flex-col gap-3 font-nunito text-blue-200 text-xl max-w-md">
+            {['Choose the settings and create a room', 'Everyone scans the QR code with their phone', 'Watch here, answer on your phone'].map((step, i) => (
+              <li key={step} className="flex items-center gap-4">
+                <span className="w-9 h-9 shrink-0 rounded-full bg-poke-yellow text-poke-navy font-bangers text-xl flex items-center justify-center">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <p className="lg:hidden font-nunito text-blue-200 text-base text-center max-w-md">
+            This screen is made for a TV or computer. Open <span className="text-poke-yellow font-700 break-all">{baseUrl}#/board</span> there,
+            or continue here.
           </p>
         </motion.div>
       </div>
 
       {/* Right — config */}
-      <div className="w-[480px] shrink-0 flex flex-col justify-center gap-8 px-12 py-12">
+      <div className="w-full lg:w-[480px] shrink-0 flex flex-col lg:justify-center gap-8 px-6 py-8 lg:px-12 lg:py-12">
         <motion.div
           initial={{ x: 30, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
@@ -213,10 +223,10 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="flex flex-1 overflow-hidden"
+      className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden"
     >
       {/* Left — join instructions + room code */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-8 px-16 border-r border-poke-blue/20">
+      <div className="lg:flex-1 flex flex-col items-center justify-center gap-8 px-4 py-6 lg:px-16 lg:border-r border-poke-blue/20">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -226,9 +236,9 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
           <p className="font-nunito text-blue-300 font-700 uppercase tracking-widest text-lg">
             JOIN THIS GAME
           </p>
-          <div className="bg-poke-dark-blue/80 border-2 border-poke-blue/50 rounded-3xl px-16 py-8 text-center">
+          <div className="bg-poke-dark-blue/80 border-2 border-poke-blue/50 rounded-3xl px-8 py-5 lg:px-16 lg:py-8 text-center">
             <p className="font-nunito text-blue-400 text-sm mb-2 uppercase tracking-widest">Room Code</p>
-            <p className="font-bangers text-[8rem] leading-none tracking-[0.3em] text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.2)]">
+            <p className="font-bangers text-6xl lg:text-[8rem] leading-none tracking-[0.3em] text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.2)]">
               {roomCode}
             </p>
           </div>
@@ -248,7 +258,7 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
       </div>
 
       {/* Right — player list + controls */}
-      <div className="w-[420px] shrink-0 flex flex-col gap-4 px-6 py-8 overflow-y-auto">
+      <div className="w-full lg:w-[420px] shrink-0 flex flex-col gap-4 px-6 py-8 lg:overflow-y-auto">
         {/* Player list */}
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -368,10 +378,10 @@ function GameScreen({
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="flex flex-1 overflow-hidden"
+      className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden"
     >
       {/* Left — Pokémon display */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8 py-6 relative">
+      <div className="lg:flex-1 flex flex-col items-center justify-center gap-6 px-4 lg:px-8 py-6 relative">
 
         {/* Phase / status pill */}
         <AnimatePresence mode="wait">
@@ -467,7 +477,7 @@ function GameScreen({
         </div>
 
         {/* Host controls */}
-        <div className="flex gap-3 mt-8">
+        <div className="flex flex-wrap justify-center gap-3 mt-8">
           {showSilhouette && (
             <button
               onClick={onReveal}
@@ -492,7 +502,7 @@ function GameScreen({
       </div>
 
       {/* Right — scoreboard */}
-      <div className="w-[380px] xl:w-[440px] shrink-0 border-l border-poke-blue/20 bg-poke-dark-blue/50 flex flex-col">
+      <div className="w-full lg:w-[380px] xl:w-[440px] shrink-0 lg:border-l border-poke-blue/20 bg-poke-dark-blue/50 flex flex-col">
         <div className="px-6 py-4 border-b border-poke-blue/20">
           <div className="flex items-center gap-2">
             <Trophy className="w-5 h-5 text-poke-yellow" />
@@ -526,10 +536,10 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="flex flex-1 overflow-hidden"
+      className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden"
     >
       {/* Left — podium */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-10 px-16">
+      <div className="lg:flex-1 flex flex-col items-center justify-center gap-10 px-4 py-8 lg:px-16">
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200, delay: 0.1 }}>
           <Trophy className="w-20 h-20 text-poke-yellow drop-shadow-[0_0_30px_rgba(250,204,21,0.7)]" />
         </motion.div>
@@ -576,7 +586,7 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
           })}
         </div>
 
-        <div className="flex gap-4 mt-4">
+        <div className="flex flex-wrap justify-center gap-4 mt-4">
           <button
             onClick={onPlayAgain}
             className="flex items-center gap-2 font-bangers text-2xl tracking-widest bg-poke-yellow text-poke-navy px-10 py-4 rounded-2xl shadow-[0_5px_0_#C7A008] hover:translate-y-px hover:shadow-[0_4px_0_#C7A008] transition-all"
@@ -593,7 +603,7 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
       </div>
 
       {/* Right — full leaderboard */}
-      <div className="w-[420px] shrink-0 border-l border-poke-blue/20 bg-poke-dark-blue/50 flex flex-col">
+      <div className="w-full lg:w-[420px] shrink-0 lg:border-l border-poke-blue/20 bg-poke-dark-blue/50 flex flex-col">
         <div className="px-6 py-4 border-b border-poke-blue/20">
           <p className="font-bangers text-2xl text-poke-yellow tracking-widest">FINAL SCORES</p>
         </div>
@@ -673,10 +683,16 @@ export default function TvHostView() {
       />
 
       {/* Top bar */}
-      <div className="relative z-10 flex items-center justify-between px-8 py-4 border-b border-poke-blue/20 bg-poke-dark-blue/60 backdrop-blur shrink-0">
+      <div className="relative z-10 flex items-center justify-between gap-4 px-4 py-3 lg:px-8 lg:py-4 border-b border-poke-blue/20 bg-poke-dark-blue/60 backdrop-blur shrink-0">
         <div className="flex items-center gap-3">
-          <Tv2 className="w-6 h-6 text-poke-yellow" />
-          <span className="font-bangers text-2xl tracking-widest text-white">WHO'S THAT POKÉMON? — PARTY HOST</span>
+          {multi.screen === 'home' ? (
+            <Link to="/" className="flex items-center gap-2 font-nunito font-700 text-blue-200 hover:text-white transition-colors">
+              <ArrowLeft className="w-5 h-5" /> Back
+            </Link>
+          ) : (
+            <Tv2 className="w-6 h-6 text-poke-yellow" />
+          )}
+          <span className="hidden md:inline font-bangers text-2xl tracking-widest text-white">WHO'S THAT POKÉMON?</span>
         </div>
         <div className="flex items-center gap-6">
           {multi.roomCode && (
@@ -698,6 +714,15 @@ export default function TvHostView() {
               <p className="font-nunito text-blue-400 text-xs">PLAYERS</p>
               <p className="font-bangers text-2xl text-white">{multi.players.length}</p>
             </div>
+          )}
+          {document.fullscreenEnabled && (
+            <button
+              aria-label="Full screen"
+              onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}
+              className="flex items-center gap-2 rounded-xl border border-poke-blue/40 px-3 py-2 font-nunito font-700 text-sm text-blue-200 hover:bg-poke-blue/20 transition-colors"
+            >
+              <Maximize className="w-4 h-4" /> <span className="hidden sm:inline">Full screen</span>
+            </button>
           )}
         </div>
       </div>

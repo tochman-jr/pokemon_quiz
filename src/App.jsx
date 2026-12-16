@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Gamepad2, Users, AlertTriangle, Star, Target, Flame, Trophy, RotateCcw, ArrowLeft } from 'lucide-react'
+import { Gamepad2, Users, Tv2, AlertTriangle, Star, Target, Flame, Trophy, RotateCcw, ArrowLeft } from 'lucide-react'
 import { useQuiz } from './hooks/useQuiz'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import Header from './components/Header'
@@ -24,6 +24,7 @@ export default function App() {
 }
 
 function PlayerApp() {
+  const navigate = useNavigate()
   const [mode, setMode] = useState(null) // null | 'solo' | 'multi'
   const [joinCode, setJoinCode] = useState(null)
   const introAudioRef = useRef(null)
@@ -127,18 +128,17 @@ function PlayerApp() {
             >
               <FloatingSilhouettes pool={allPokemon} />
               <h1 className="font-bangers text-5xl text-poke-yellow tracking-widest relative z-10">WHO'S THAT POKÉMON?</h1>
-              <button
-                onClick={() => { playIntro(); setMode('solo') }}
-                className="relative z-10 font-bangers text-2xl tracking-widest bg-poke-yellow text-poke-navy px-12 py-4 rounded-2xl shadow-[0_5px_0_#C7A008] hover:translate-y-[2px] hover:shadow-[0_3px_0_#C7A008] transition-all w-64 flex items-center justify-center gap-3"
-              >
-                <Gamepad2 className="w-6 h-6" /> SOLO
-              </button>
-              <button
-                onClick={() => { playIntro(); setMode('multi') }}
-                className="relative z-10 font-bangers text-2xl tracking-widest bg-poke-blue text-white px-12 py-4 rounded-2xl shadow-[0_5px_0_rgba(0,0,0,0.3)] hover:translate-y-[2px] transition-all w-64 flex items-center justify-center gap-3"
-              >
-                <Users className="w-6 h-6" /> MULTIPLAYER
-              </button>
+              <nav aria-label="Choose how to play" className="relative z-10 grid gap-4 w-full max-w-sm lg:max-w-4xl lg:grid-cols-3">
+                <ModeCard Icon={Gamepad2} title="SOLO" onClick={() => { playIntro(); setMode('solo') }}>
+                  Play alone and beat your best score
+                </ModeCard>
+                <ModeCard Icon={Users} title="WITH FRIENDS" onClick={() => { playIntro(); setMode('multi') }}>
+                  Create or join a room. Everyone plays on their own phone
+                </ModeCard>
+                <ModeCard Icon={Tv2} title="PARTY MODE" onClick={() => navigate('/board')}>
+                  Show the game on a TV or big screen. Phones are the answer buttons
+                </ModeCard>
+              </nav>
             </motion.div>
           </AnimatePresence>
         )}
@@ -265,6 +265,23 @@ function PlayerApp() {
         )}
       </main>
     </div>
+  )
+}
+
+// ── Start page choice ─────────────────────────────────────────────────────────
+
+function ModeCard({ Icon, title, onClick, children }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-4 rounded-3xl border-2 border-poke-blue/50 bg-poke-dark-blue px-5 py-4 text-left transition-all hover:border-poke-yellow hover:-translate-y-0.5 focus-visible:border-poke-yellow focus-visible:outline-none lg:flex-col lg:px-6 lg:py-8 lg:text-center"
+    >
+      <span className="shrink-0 rounded-2xl bg-poke-yellow p-3 text-poke-navy"><Icon className="w-7 h-7 lg:w-9 lg:h-9" /></span>
+      <span>
+        <span className="block font-bangers text-2xl tracking-widest text-white lg:text-3xl">{title}</span>
+        <span className="block font-nunito text-sm text-blue-200 lg:mt-1">{children}</span>
+      </span>
+    </button>
   )
 }
 

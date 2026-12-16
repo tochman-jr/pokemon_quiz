@@ -14,12 +14,13 @@ A "Who's That Pokémon?" quiz. Guess Pokémon #1-251 from their silhouettes, alo
 You get 3 points for answering from the silhouette, or 1 point after revealing the image.
 
 ### With friends, on phones
-1. One person chooses **MULTIPLAYER**, then **CREATE ROOM**.
+1. One person chooses **WITH FRIENDS**, then **CREATE ROOM**.
 2. The others scan the QR code, or choose **JOIN ROOM** and enter the five-character code.
 3. The host chooses the settings and presses **START GAME!**
 
 ### Party mode, on a TV or projector
-1. On the big screen, open **https://tochman.github.io/pokemon_quiz/#/board**
+1. On the big screen, open the [game](https://tochman.github.io/pokemon_quiz/) and choose **PARTY MODE**. To go there
+   directly, use https://tochman.github.io/pokemon_quiz/#/board
 2. Choose the settings and press **CREATE ROOM**.
 3. Everyone scans the QR code with their phone. Up to 20 people can play.
 4. Press **START GAME!** on the big screen. Players answer on their phones.
