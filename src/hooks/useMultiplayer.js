@@ -58,6 +58,7 @@ export function useMultiplayer() {
   const [silhouetteCountdown, setSilhouetteCountdown] = useState(SILHOUETTE_DURATION / 1000)
   const [loading, setLoading]             = useState(false)
   const [error, setError]                 = useState(null)
+  const [loadError, setLoadError]         = useState(null) // kept apart so joining a room does not clear it
 
   const channelRef   = useRef(null)
   const silTimerRef  = useRef(null)
@@ -109,11 +110,14 @@ export function useMultiplayer() {
   // ── load all pokemon once ─────────────────────────────────────────────────
   useEffect(() => {
     supabase
-      .from('pokemons')
+      .from('quiz_pokemons')
       .select('id, number, name, image_url')
       .order('number')
       .then(({ data, error: err }) => {
-        if (err || !data) return
+        if (err || !data?.length) {
+          setLoadError('Could not load the Pokémon. Check your connection and reload the page.')
+          return
+        }
         setAllPokemon(data)
         allPokemonRef.current = data
         fullPokemonListRef.current = data
@@ -566,7 +570,7 @@ export function useMultiplayer() {
     isHost,
     players,
     loading,
-    error,
+    error: error ?? loadError,
     // game
     pokemon,
     phase,

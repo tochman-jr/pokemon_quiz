@@ -191,6 +191,11 @@ function PlayerApp() {
         )}
 
         {/* ── MULTIPLAYER MODE ── */}
+        {mode === 'multi' && multi.error && (
+          <p role="alert" className="mt-4 mx-4 max-w-md rounded-2xl border border-red-600/50 bg-red-950/80 px-5 py-3 text-center font-nunito font-700 text-sm text-red-300">
+            {multi.error}
+          </p>
+        )}
         {mode === 'multi' && (
           <AnimatePresence mode="wait">
             {multi.screen === 'home' && (

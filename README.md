@@ -1,13 +1,14 @@
 # Pokémon Quiz 🎮
 
-A "Who's That Pokémon?" quiz app — guess all 151 original Pokémon from their silhouette!
+A "Who's That Pokémon?" quiz app — guess Pokémon #1-251 from their silhouette, alone or with friends!
 
 ## Tech stack
 - **React 18** + Vite
 - **Tailwind CSS** with a custom Pokémon color palette
 - **Framer Motion** for animations
 - **Supabase** for the Pokémon database
-- **Puppeteer** to scrape data from pokemondb.net
+- **Jimp** to make image backgrounds transparent
+- **Vitest** for tests
 
 ## Getting started
 
@@ -16,39 +17,36 @@ A "Who's That Pokémon?" quiz app — guess all 151 original Pokémon from their
 npm install
 ```
 
-### 2. Set up Supabase
-1. Create a free project at [supabase.com](https://supabase.com)
-2. In the SQL editor, run:
-
-```sql
-CREATE TABLE pokemons (
-  id         BIGSERIAL PRIMARY KEY,
-  number     INT UNIQUE NOT NULL,
-  name       TEXT NOT NULL,
-  image_url  TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Allow public read access
-ALTER TABLE pokemons ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow public read" ON pokemons FOR SELECT USING (true);
-```
-
-### 3. Configure environment
+### 2. Configure environment
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
-Then edit `.env` with your Supabase project URL and anon key (found in **Settings → API**).
+Fill in the project URL, publishable key and secret key (**Settings → API Keys** in Supabase). Git ignores this file.
 
-### 4. Scrape & seed Pokémon data
+The publishable key is public. The secret key gives full access to the project: only the import script uses it,
+and it must never get a `VITE_` prefix.
+
+### 3. Create the table and image bucket
+Run `supabase/migrations/20261216142208_create_quiz_pokemons.sql` in the Supabase SQL editor.
+
+The quiz shares its Supabase project with other games. Do not run `supabase config push` or `supabase db reset`
+against it.
+
+### 4. Import the Pokémon
 ```bash
-npm run scrape
+npm run import-pokemon
 ```
-This uses Puppeteer to scrape the first 151 Pokémon from [pokemondb.net](https://pokemondb.net/pokedex/all) and stores them in your Supabase database.
+This reads the list and images from [pokemondb.net](https://pokemondb.net/pokedex/all). Running it again imports only
+what is missing; add `-- --force` to redo everything.
 
 ### 5. Start the dev server
 ```bash
 npm run dev
+```
+
+### 6. Run the tests
+```bash
+npm test
 ```
 
 ## Color palette

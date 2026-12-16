@@ -15,7 +15,7 @@ This document captures every architectural decision, pattern, and implementation
 7. [App Entry & Routing](#7-app-entry--routing)
 8. [Solo Mode — useQuiz Hook](#8-solo-mode--usequiz-hook)
 9. [Multiplayer System — useMultiplayer Hook](#9-multiplayer-system--usemultiplayer-hook)
-10. [TV / Spectator View — useTvView Hook](#10-tv--spectator-view--ustvview-hook)
+10. [TV / Spectator View (removed)](#10-tv--spectator-view-removed)
 11. [Sound Effects Library](#11-sound-effects-library)
 12. [Fuzzy Answer Matching](#12-fuzzy-answer-matching)
 13. [Scoring System](#13-scoring-system)
@@ -37,7 +37,7 @@ This document captures every architectural decision, pattern, and implementation
 | Routing | React Router DOM | 7 |
 | Backend / DB | Supabase (PostgreSQL) | 2 |
 | Realtime / Multiplayer | Supabase Realtime Channels | — |
-| Scraping (data seed) | Puppeteer | 24 |
+| Tests | Vitest | 5 |
 | Image processing | Jimp | 0.22 |
 | QR code | qrcode.react | 4 |
 | Fonts | Google Fonts (Bangers, Nunito) | — |
@@ -54,18 +54,18 @@ This document captures every architectural decision, pattern, and implementation
 ├── vite.config.js              # Vite config (React plugin, VITE_BASE)
 ├── tailwind.config.js          # Custom colors, fonts, keyframes
 ├── postcss.config.js           # Autoprefixer
-├── package.json                # Scripts: dev / build / scrape / process-images
+├── package.json                # Scripts: dev / build / test / import-pokemon
 ├── Procfile                    # Heroku/Render: web: npm start
-├── .env                        # VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+├── .env.local                  # Supabase URL and keys (not committed)
 │
 ├── scripts/
-│   ├── scrape-pokemon.js       # Puppeteer scraper → uploads images → seeds DB (Gen 1)
-│   ├── scrape-gen2.js          # Gen 2 scraper (same pattern, #152–251)
-│   └── process-images.js      # JPG → transparent PNG (BFS white removal)
+│   └── import-pokemon.js       # Fetch list and images → transparent PNG → Storage and DB
+│
+├── tests/                      # Vitest
 │
 ├── supabase/
 │   └── migrations/
-│       └── 20260307000000_create_pokemons_table.sql
+│       └── 20261216142208_create_quiz_pokemons.sql
 │
 └── src/
     ├── main.jsx                # React root, BrowserRouter
@@ -78,8 +78,7 @@ This document captures every architectural decision, pattern, and implementation
     │
     ├── hooks/
     │   ├── useQuiz.js          # All solo-mode state & logic
-    │   ├── useMultiplayer.js   # All multiplayer state, channels & logic
-    │   └── useTvView.js        # Spectator/TV state (read-only channel listener)
+    │   └── useMultiplayer.js   # All multiplayer state, channels & logic
     │
     └── components/
         ├── Header.jsx          # Top bar: logo + score chips + streak
@@ -95,8 +94,7 @@ This document captures every architectural decision, pattern, and implementation
             ├── MultiplayerLobby.jsx   # Room code display + player list + settings
             ├── MultiplayerGame.jsx    # In-game card for players
             ├── MultiplayerResults.jsx # Leaderboard + round history
-            ├── TvHostView.jsx         # Full-screen TV host interface (route /tv)
-            └── TvView.jsx             # TV scoreboard + question panel (rendered inside TvHostView)
+            └── TvHostView.jsx         # Full-screen TV host interface (route /#/board)
 ```
 
 ---
@@ -105,10 +103,11 @@ This document captures every architectural decision, pattern, and implementation
 
 ```env
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJ...
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
 ```
 
-Both prefixed with `VITE_` so Vite exposes them to browser code via `import.meta.env`.
+The `VITE_` prefix makes Vite expose a value to browser code, so the secret key must not have it.
 
 **`src/lib/supabase.js`** — the only file that reads these:
 
@@ -116,13 +115,13 @@ Both prefixed with `VITE_` so Vite exposes them to browser code via `import.meta
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-if (!supabaseUrl || !supabaseAnonKey) {
+if (!supabaseUrl || !publishableKey) {
   throw new Error('Missing Supabase environment variables.')
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient(supabaseUrl, publishableKey)
 ```
 
 Import `supabase` everywhere else — never re-create the client.
@@ -131,34 +130,14 @@ Import `supabase` everywhere else — never re-create the client.
 
 ## 4. Database — Supabase Setup
 
-### `pokemons` table
+### `quiz_pokemons` table and `pokemon-images` bucket
 
-```sql
-CREATE TABLE pokemons (
-  id         BIGSERIAL PRIMARY KEY,
-  number     INT UNIQUE NOT NULL,   -- Pokédex number (ordering)
-  name       TEXT NOT NULL,         -- canonical name, lowercase
-  image_url  TEXT NOT NULL,         -- public URL in Supabase Storage
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
+The definition is in `supabase/migrations/20261216142208_create_quiz_pokemons.sql`.
 
-ALTER TABLE pokemons ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow public read"  ON pokemons FOR SELECT USING (true);
-CREATE POLICY "Allow anon insert"  ON pokemons FOR INSERT WITH CHECK (true);
-CREATE POLICY "Allow anon update"  ON pokemons FOR UPDATE USING (true);
-```
-
-### Storage bucket: `pokemon-images`
-
-```sql
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('pokemon-images', 'pokemon-images', true)
-ON CONFLICT (id) DO NOTHING;
-
-CREATE POLICY "Allow public read"  ON storage.objects FOR SELECT USING (bucket_id = 'pokemon-images');
-CREATE POLICY "Allow anon upload"  ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'pokemon-images');
-CREATE POLICY "Allow anon upsert"  ON storage.objects FOR UPDATE USING (bucket_id = 'pokemon-images');
-```
+- The Supabase project is shared with other games, so quiz tables start with `quiz_`.
+- Visitors may only read the table. The import script writes with the secret key.
+- The bucket is public and accepts PNG files up to 5 MB. It needs no storage policies: public files are served
+  without one, and leaving them out blocks uploads, overwrites and listing.
 
 ### For a Music Quiz — equivalent schema
 
@@ -182,38 +161,14 @@ CREATE POLICY "Allow public read" ON tracks FOR SELECT USING (true);
 
 ## 5. Data Layer — Seeding Content
 
-### Pattern (from `scripts/scrape-pokemon.js`)
+`scripts/import-pokemon.js`, run with `npm run import-pokemon`:
 
-1. Read `.env` manually (Node.js scripts run outside Vite, so `import.meta.env` is unavailable).
-2. Create a Supabase client with the anon key.
-3. Ensure the storage bucket exists (`supabase.storage.listBuckets()` → create if missing).
-4. Fetch/scrape content → upload binary to Storage → get public URL.
-5. Upsert into the DB table with `{ upsert: true }`.
+1. Loads `.env.local` through Node's `--env-file` option and connects with the secret key.
+2. Reads numbers, names and image names from the pokemondb.net list.
+3. Uses **Jimp** to flood-fill from the image corners, making the white background transparent.
+4. Uploads each PNG under a random name, so the address does not reveal the answer, then saves the row.
 
-```js
-// Minimal pattern for a music quiz seeder
-import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'fs'
-
-const env = Object.fromEntries(
-  readFileSync('.env', 'utf-8')
-    .split('\n')
-    .map(line => line.split('='))
-    .filter(([k]) => k)
-    .map(([k, ...v]) => [k.trim(), v.join('=').trim()])
-)
-const supabase = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY)
-
-// Fetch tracks from Spotify API, then:
-const { error } = await supabase.from('tracks').upsert(tracks, { onConflict: 'spotify_id' })
-```
-
-### Image processing pattern (`scripts/process-images.js`)
-
-- Fetches existing images from Supabase Storage.
-- Uses **Jimp** (pure JS, no native binaries) to BFS flood-fill from image corners, making white background transparent.
-- Re-uploads as PNG and updates `image_url` in the DB.
-- Accepts `--force` flag to re-process already-converted images.
+Pokémon already in the table are skipped unless `--force` is given.
 
 ---
 
@@ -349,7 +304,7 @@ There is **no URL-based navigation** for solo/multiplayer — it is controlled b
 
 **Load & shuffle:**
 ```js
-const { data } = await supabase.from('pokemons').select('id, number, name, image_url').order('number')
+const { data } = await supabase.from('quiz_pokemons').select('id, number, name, image_url').order('number')
 const shuffled = [...data].sort(() => Math.random() - 0.5)
 setQueue(shuffled)
 setPokemon(shuffled[0])
@@ -621,25 +576,9 @@ The TV creates a room with `createRoomAsTV()`:
 
 ---
 
-## 10. TV / Spectator View — `useTvView` Hook
+## 10. TV / Spectator View (removed)
 
-**File:** `src/hooks/useTvView.js`
-
-A **read-only** channel listener — it joins the channel without calling `channel.track()`, so it never appears in the player presence list.
-
-```js
-const channel = supabase.channel(`room:${roomCode}`)
-// Listens to: presence sync, question broadcast, correct_answer, reveal_image, game_over
-// Never calls channel.track()
-channel.subscribe()
-```
-
-It maintains its own player list by listening to presence events, and its own `pokemon`/`phase` state by listening to `question` broadcasts.
-
-**`TvHostView`** (`/tv` route):
-- Uses `useMultiplayer` as the host
-- Renders a setup screen → lobby → game
-- The game view shows a large `TvView` component (full-screen layout with pokemon panel + live scoreboard)
+The separate spectator view was never reachable and has been deleted. The TV is the host: see `TvHostView`.
 
 ---
 
@@ -824,12 +763,7 @@ Two-tab results screen:
 Full-screen TV interface at `/board`. Uses `useMultiplayer` as host. Three sub-screens:
 1. **Setup** — mode and question count, then Create Room.
 2. **Lobby** — shows room code, QR code (via `qrcode.react`), join URL, player list + start button. The QR code encodes `{origin}#/?join={roomCode}` so players can scan and auto-join.
-3. **Game/Results** — renders `<TvView roomCode />` which handles its own channel via `useTvView`.
-
-### `<TvView roomCode />`
-Two-panel layout:
-- **Left** — large pokemon image + countdown + first-correct banner
-- **Right** — animated live scoreboard with score flash on point gain
+3. **Game/Results** — shows the Pokémon panel and live scoreboard, driven by `useMultiplayer`.
 
 ---
 
@@ -900,7 +834,7 @@ CREATE POLICY "Allow public read" ON tracks FOR SELECT USING (true);
 
 ### Data seeding
 
-Replace the Puppeteer scraper with a Spotify API script:
+Replace the import script with a Spotify API script:
 
 ```js
 // scripts/seed-spotify.js
@@ -1033,8 +967,7 @@ colors: {
 | `pokemon.image_url` | `track.preview_url` (audio) / `track.cover_url` (image) |
 | `PokemonImage` component | `TrackCard` component |
 | `FloatingSilhouettes` | `FloatingAlbumArt` (same pattern, use cover images) |
-| `scrape-pokemon.js` | `seed-spotify.js` |
-| `process-images.js` | not needed (Spotify provides images) |
+| `import-pokemon.js` | `seed-spotify.js` |
 | `pokemon-images` bucket | not needed (Spotify CDN) |
 | `BUCKET_NAME` | — |
 | `Who's That Pokémon?` | `Name That Track!` |
@@ -1065,7 +998,7 @@ web: npm start
 
 ### Environment variables on the hosting platform
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the platform's environment settings. For a new project, create a new Supabase project and get these from **Project Settings → API**.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the platform's environment settings. For a new project, create a new Supabase project and get these from **Settings → API Keys**.
 
 `VITE_BASE` can be set to a sub-path if deploying to a subdirectory (e.g. `/music-quiz/`).
 

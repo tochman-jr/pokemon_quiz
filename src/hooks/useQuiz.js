@@ -92,12 +92,12 @@ export function useQuiz() {
     setError(null)
     try {
       const { data, error: dbError } = await supabase
-        .from('pokemons')
+        .from('quiz_pokemons')
         .select('id, number, name, image_url')
         .order('number', { ascending: true })
 
       if (dbError) throw dbError
-      if (!data || data.length === 0) throw new Error('No Pokemon found in database. Run "npm run scrape" first.')
+      if (!data || data.length === 0) throw new Error('No Pokemon found in database. Run "npm run import-pokemon" first.')
 
       setAllPokemon(data) // keep full unshuffled pool for background decoration
       allPokemonRef.current = data

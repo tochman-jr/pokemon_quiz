@@ -673,6 +673,12 @@ export default function TvHostView() {
         </div>
       </div>
 
+      {multi.error && (
+        <p role="alert" className="relative z-10 bg-red-950/80 px-8 py-4 text-center font-nunito font-700 text-xl text-red-300">
+          {multi.error}
+        </p>
+      )}
+
       {/* Screens */}
       <div className="relative z-10 flex flex-1 overflow-hidden">
         <AnimatePresence mode="wait">
