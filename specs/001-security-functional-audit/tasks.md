@@ -121,7 +121,8 @@
 - [x] T038 Remove `serve` and the `start` script from package.json, and delete Procfile (FR-019)
 - [x] T039 Owner: enable GitHub Pages, and add the URL and publishable key as repository secrets for .github/workflows/deploy.yml
 - [x] T040 Describe the Supabase game flow, and record the remaining part of S9, in ARCHITECTURE.md
-- [ ] T041 Run every step in specs/001-security-functional-audit/quickstart.md
+- [x] T041 Run every step in specs/001-security-functional-audit/quickstart.md against the live backend, with separate browser sessions as the TV and phones
+- [ ] T042 Owner: repeat steps 5-7 of specs/001-security-functional-audit/quickstart.md with a real TV and real phones
 
 ---
 
@@ -146,3 +147,14 @@ After T001 and T002:
 1. **MVP**: Setup, Foundational and US1 give a safe, working solo quiz.
 2. **Multiplayer**: US2 and US3 together, then US4. Do not promote multiplayer before US3.
 3. **Finish**: US5 and Polish.
+
+## Phase 9: Convergence
+
+- [x] T043 CRITICAL: Justify the Edge Function's `jose` and `postgres` dependencies in the Complexity Tracking table of plan.md per Constitution V (contradicts)
+- [x] T044 Stop returning the Pokémon's name with an answer, and show feedback without it until the question closes, in supabase/functions/_shared/game.js, src/hooks/useMultiplayer.js and src/components/FeedbackMessage.jsx per FR-020 (contradicts)
+- [x] T045 Show when the live connection to a room fails or drops, until it is back, in src/hooks/useMultiplayer.js per FR-013 (partial)
+- [x] T046 Give a joining player a distinct display name when another active player has the same one, in supabase/functions/_shared/game.js per FR-010 (partial)
+- [x] T047 Record the remaining part of S9 and correct the outdated component descriptions in ARCHITECTURE.md per T040 (partial)
+- [x] T048 Test all 251 names against each other in tests/fuzzyMatch.test.js per SC-006 (partial)
+- [x] T049 Record party mode's entry on the start page in spec.md, as requested by the owner, per US2 (unrequested)
+- [ ] T050 Deploy the updated `quiz-game` function and site, then check T044-T046 against the live backend, per FR-010 and FR-020 (partial)

@@ -40,6 +40,7 @@ export function useMultiplayer() {
   const [state, setState] = useState(null) // the newest state from the server
   const [userId, setUserId] = useState(null)
   const [error, setError] = useState(null)
+  const [lost, setLost] = useState(false) // the live connection dropped
   const [loading, setLoading] = useState(false)
   const [inSettings, setInSettings] = useState(false) // host chose Play Again
   const [now, setNow] = useState(0) // server time
@@ -73,8 +74,10 @@ export function useMultiplayer() {
   }, [])
 
   const reset = useCallback(() => {
-    if (channelRef.current) supabase.removeChannel(channelRef.current)
-    channelRef.current = null
+    const channel = channelRef.current
+    channelRef.current = null // first, so its closing is not shown as a lost connection
+    if (channel) supabase.removeChannel(channel)
+    setLost(false)
     stateRef.current = null
     clockOffset.current = -Infinity
     setState(null)
@@ -119,14 +122,17 @@ export function useMultiplayer() {
         reset()
         receive(first)
         await supabase.realtime.setAuth()
-        channelRef.current = supabase
+        const channel = supabase
           .channel(`quiz:${first.room.id}`, { config: { private: true } })
           .on('broadcast', { event: 'state' }, ({ payload }) => {
             if (stateRef.current?.room.id === payload.room.id) receive(payload)
           })
-          .subscribe((status) => {
-            if (status === 'SUBSCRIBED') refresh() // also after a reconnection
-          })
+        channelRef.current = channel
+        channel.subscribe((status) => {
+          if (channelRef.current !== channel) return
+          setLost(status !== 'SUBSCRIBED')
+          if (status === 'SUBSCRIBED') refresh() // also after a reconnection
+        })
       }),
     [run, reset, receive, refresh]
   )
@@ -221,7 +227,7 @@ export function useMultiplayer() {
 
   return {
     screen: !state ? 'home' : inSettings && isHost ? 'lobby' : SCREENS[state.room.status],
-    error,
+    error: error ?? (lost ? 'Connection lost. Trying to reconnect…' : null),
     loading,
     userId,
     isHost,
@@ -229,11 +235,11 @@ export function useMultiplayer() {
     players: state?.players ?? [],
     myScore: me ?? { points: 0, correct: 0, total: 0 },
     gameHistory: state?.history ?? [],
-    // question. The name is known after answering, or when the question has closed.
+    // question. The name is known when the question has closed.
     pokemon: question && {
       id: question.id,
       image_url: question.imageUrl,
-      name: question.name ?? result?.name,
+      name: question.name,
       number: question.number,
     },
     questionIndex: question?.index ?? 0,

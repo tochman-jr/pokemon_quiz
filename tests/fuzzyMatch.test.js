@@ -1,14 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { isAnswerCorrect } from '../supabase/functions/_shared/fuzzyMatch.js'
 
-// Real names that are within two typos of each other
-const names = ['Nidoran♀', 'Nidoran♂', 'Nidorina', 'Nidorino', 'Mew', 'Mewtwo', 'Slowbro', 'Slowking', 'Slowpoke',
-  'Kabuto', 'Kabutops', 'Hitmonlee', 'Hitmontop', 'Hitmonchan', 'Weedle', 'Seel', 'Seadra', 'Kingdra', 'Golbat', 'Crobat',
-  'Wooper', 'Hooh', 'Ho-oh', 'Lugia', "Farfetch'd", 'Mr. Mime', 'Poliwag', 'Poliwhirl', 'Poliwrath', 'Abra', 'Kadabra']
+const names = JSON.parse(readFileSync('tests/pokemonNames.json', 'utf8'))
 
-test('one name is never accepted for another, except the two Nidoran', () => {
+test('none of the 251 names is accepted for another, except the two Nidoran', () => {
+  expect(new Set(names).size).toBe(251)
   const key = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '')
-  for (const a of names) for (const b of names) expect(isAnswerCorrect(a, b, names), `${a} for ${b}`).toBe(key(a) === key(b))
+  const wrong = names.flatMap((a) => names.filter((b) => isAnswerCorrect(a, b, names) !== (key(a) === key(b))).map((b) => `${a} for ${b}`))
+  expect(wrong).toEqual([])
 })
 
 test.each([

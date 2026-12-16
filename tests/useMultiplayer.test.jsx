@@ -100,11 +100,11 @@ test.each([['create', 100], ['join', 2100]])('after %s, the client asks to move 
 test('an answer is sent once, and its result is shown', async () => {
   const m = await inRoom()
   h.channels[0].emit(game(2, { status: 'playing', question: question() }))
-  h.replies.answer = { state: game(3, { status: 'playing', question: question() }), result: { isCorrect: true, points: 5, name: 'Mew' } }
+  h.replies.answer = { state: game(3, { status: 'playing', question: question() }), result: { isCorrect: true, points: 5 } }
   await act(async () => { m.current.submitAnswer('mew') })
   await act(async () => { m.current.submitAnswer('mew') })
   expect(asked('answer')).toHaveLength(1)
-  expect(m.current).toMatchObject({ answered: true, feedback: 'correct5', pokemon: { name: 'Mew' } })
+  expect(m.current).toMatchObject({ answered: true, feedback: 'correct5', pokemon: { name: undefined } })
   h.channels[0].emit(game(4, { status: 'playing', question: question({ id: 'q2', index: 1 }) }))
   expect(m.current).toMatchObject({ answered: false, feedback: null, answer: '', pokemon: { name: undefined } })
 })
@@ -123,6 +123,18 @@ test('reconnecting fetches missed updates', async () => {
   h.replies.state = { state: game(9, { status: 'finished' }) }
   await act(async () => { h.channels[0].status('SUBSCRIBED') })
   expect(m.current.screen).toBe('results')
+})
+
+test('a lost live connection is shown until it is back, but not after leaving', async () => {
+  const m = await inRoom()
+  act(() => h.channels[0].status('CHANNEL_ERROR'))
+  expect(m.current.error).toMatch(/reconnect/i)
+  h.replies.state = { state: game(2) }
+  await act(async () => { h.channels[0].status('SUBSCRIBED') })
+  expect(m.current.error).toBeNull()
+  act(() => m.current.leaveRoom())
+  act(() => h.channels[0].status('CLOSED'))
+  expect(m.current.error).toBeNull()
 })
 
 test('wrong codes and full rooms are explained', async () => {

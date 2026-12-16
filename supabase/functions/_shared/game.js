@@ -39,6 +39,17 @@ function cleanText(value, max) {
   return text
 }
 
+/** Adds a number when someone else in the room already uses the name, so players can tell each other apart. */
+function distinctName(name, taken) {
+  const used = new Set(taken.map((t) => t.toLowerCase()))
+  let result = name
+  for (let n = 2; used.has(result.toLowerCase()); n++) {
+    const suffix = ` (${n})`
+    result = [...name].slice(0, 20 - suffix.length).join('').trimEnd() + suffix
+  }
+  return result
+}
+
 function randomCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_ALPHABET[b % 32]).join('')
 }
@@ -217,12 +228,13 @@ const actions = {
     return sql.begin(async (tx) => {
       const [room] = await tx`select * from quiz_rooms where code = ${roomCode} for update`
       check(room, 'room_not_found')
-      const [{ others }] = await tx`
-        select count(*)::int as others from quiz_players
+      const others = await tx`
+        select name from quiz_players
         where room_id = ${room.id} and is_playing and left_at is null and user_id <> ${userId}`
-      check(others < MAX_PLAYERS, 'room_full')
+      check(others.length < MAX_PLAYERS, 'room_full')
+      const shownName = distinctName(playerName, others.map((o) => o.name))
       await tx`
-        insert into quiz_players (room_id, user_id, name) values (${room.id}, ${userId}, ${playerName})
+        insert into quiz_players (room_id, user_id, name) values (${room.id}, ${userId}, ${shownName})
         on conflict (room_id, user_id) do update set name = excluded.name, is_playing = true, left_at = null`
       return { state: await publish(tx, room) }
     })
@@ -303,7 +315,7 @@ const actions = {
       }
       if (await everyoneAnswered(tx, room)) Object.assign(changes, await closeQuestion(tx))
 
-      return { state: await publish(tx, room, changes), result: { isCorrect, points, name: question.name } }
+      return { state: await publish(tx, room, changes), result: { isCorrect, points } }
     })
   },
 

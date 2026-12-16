@@ -67,7 +67,7 @@ This document captures every architectural decision, pattern, and implementation
 │       └── 20261216142208_create_quiz_pokemons.sql
 │
 └── src/
-    ├── main.jsx                # React root, BrowserRouter
+    ├── main.jsx                # React root, HashRouter
     ├── App.jsx                 # Route split: /board → TvHostView, /* → PlayerApp
     ├── index.css               # Tailwind directives + global reset
     │
@@ -232,9 +232,9 @@ rounded-3xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] border border-poke-blue/30
 
 ### `src/main.jsx`
 ```jsx
-import { BrowserRouter } from 'react-router-dom'
+import { HashRouter } from 'react-router-dom'
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <BrowserRouter><App /></BrowserRouter>
+  <HashRouter><App /></HashRouter>
 )
 ```
 
@@ -251,7 +251,7 @@ export default function App() {
 ```
 
 **`PlayerApp`** manages top-level mode state:
-- `null` → mode select screen (buttons: SOLO / MULTIPLAYER)
+- `null` → mode select screen (SOLO / WITH FRIENDS / PARTY MODE, which opens `/#/board`)
 - `'solo'` → renders solo quiz subtree using `useQuiz`
 - `'multi'` → renders multiplayer subtree using `useMultiplayer`
 
@@ -385,7 +385,9 @@ The server runs the game. Browsers send requests and show the state they get bac
   the room's row, so simultaneous requests run one at a time.
 - **Updates:** every change sends the complete state on the private channel `quiz:<room id>`. `version` rises each
   time, and clients ignore older versions. Only room members can listen, and no client can send.
-- **The name** is sent only when the question has closed, or to a player who has answered.
+- **The name** is sent only when the question has closed, except as one of the choices. A determined player can still
+  match the image against the public Pokémon list. The owner accepted this (S9 in the audit).
+- **Equal names** get a number, such as `Ann (2)`.
 - **Time:** deadlines are stored with the room. There is no server timer: when time is up, clients ask the server to
   `advance`, the host first and others a second or two later. Only the first request counts, so the game
   continues without the host.
@@ -470,19 +472,20 @@ export default sounds
 
 ```js
 import { isAnswerCorrect } from '../../supabase/functions/_shared/fuzzyMatch'
-const ok = isAnswerCorrect(userInput, correctName)
+const ok = isAnswerCorrect(userInput, correctName, allNames)
 ```
 
 **Algorithm:**
 1. Normalize both strings: `toLowerCase().trim().replace(/[^a-z0-9]/g, '')`
 2. Fast path: exact match after normalization.
-3. Compute Levenshtein edit distance (O(m×n) time, O(n) space with two rolling arrays).
-4. Allow errors based on name length:
+3. Reject an exact match with any other name in `allNames`: Pidgeot is not a misspelling of Pidgeotto.
+4. Compute Levenshtein edit distance (O(m×n) time, O(n) space with two rolling arrays).
+5. Allow errors based on name length:
    - 1–3 chars → 0 errors (too short to guess fuzzily)
    - 4–5 chars → 1 error
    - 6+ chars → 2 errors
 
-**For a Music Quiz:** reuse as-is. Works perfectly for song titles and artist names. Just pass `isAnswerCorrect(userInput, track.title)` or implement a variant that also checks `track.artist`.
+**For a Music Quiz:** reuse as-is. Works perfectly for song titles and artist names. Just pass `isAnswerCorrect(userInput, track.title, allTitles)` or implement a variant that also checks `track.artist`.
 
 ---
 
@@ -508,7 +511,7 @@ Stats displayed: `points, correct, total, accuracy (correct/total %)`, `streak`.
 | Correct, but someone already answered, image | +1 |
 | Wrong / no answer | +0 |
 
-`firstCorrect` state tracks who answered first this question.
+The server decides who was first.
 
 ---
 
@@ -556,8 +559,10 @@ Animated banner. Feedback keys and their display:
 | `correct5` | green-400 | Zap | `Correct! It's {name}! +5 pts` |
 | `correct3` | green-500 | Sparkles | `+3 pts` |
 | `correct1` | green-600 | CheckCircle2 | `+1 pt` |
-| `wrong` | red-500 | XCircle | `It's {name}!` |
+| `wrong` | red-500 | XCircle | `Wrong! It's {name}!` |
 | `skipped` | dark-blue | Eye | `It was {name}!` |
+
+In multiplayer, `It's {name}!` appears only when the question has closed.
 
 ### `<ScoreBoard score accuracy streak />`
 Row of stat chips: Points, Wrong, Accuracy %, Streak (shown when ≥ 2).
@@ -568,19 +573,19 @@ Two-step form: choose Create or Join, then enter name (and room code for join). 
 ### `<MultiplayerLobby roomCode players isHost gameMode onSetGameMode questionCount onSetQuestionCount onStart />`
 Shows room code with a **copy-to-clipboard button** (Check/Copy icons, `copied` state), player list (from presence), game mode selector (host only), question count selector (host only), START button (host only, disabled if no players).
 
-### `<MultiplayerGame ... hostLeft />`
+### `<MultiplayerGame />`
 In-game view for players. Shows mini-leaderboard, image card, answer input (text or 2×2 choice grid), feedback, "first to answer" banner, host-only Skip/Quit/Reveal controls.
 
-When `hostLeft === true`, renders a `WifiOff` banner: *"The host has left the game."*
+The game continues if the host leaves. A lost connection is shown above the card until it is back.
 
-### `<MultiplayerResults players playerName gameHistory isHost onPlayAgain onBackToMenu />`
+### `<MultiplayerResults players userId gameHistory isHost onPlayAgain onBackToMenu />`
 Two-tab results screen:
 - **Leaderboard tab:** sorted players with rank medals, points, accuracy.
 - **Rounds tab:** per-question history (image, name, who won, points, phase).
 
 ### `<TvHostView />`
 Full-screen TV interface at `/board`. Uses `useMultiplayer` as host. Three sub-screens:
-1. **Setup** — mode and question count, then Create Room.
+1. **Setup** — mode, generation and question count, then Create Room.
 2. **Lobby** — shows room code, QR code (via `qrcode.react`), join URL, player list + start button. The QR code encodes `{origin}#/?join={roomCode}` so players can scan and auto-join.
 3. **Game/Results** — shows the Pokémon panel and live scoreboard, driven by `useMultiplayer`.
 
@@ -707,27 +712,24 @@ export default function TrackCard({ track, revealed }) {
 Minimal changes:
 1. Change `supabase.from('pokemons')` → `supabase.from('tracks')`
 2. Change `select('id, number, name, image_url')` → `select('id, spotify_id, title, artist, preview_url, cover_url')`
-3. Change `isAnswerCorrect(answer, pokemon.name)` → `isAnswerCorrect(answer, track.title)` (and optionally also check `track.artist`)
+3. Change `isAnswerCorrect(answer, pokemon.name, names)` → `isAnswerCorrect(answer, track.title, titles)` (and optionally also check `track.artist`)
 
-### Replacing `useMultiplayer` — minimal changes
+### Replacing the multiplayer content
 
-1. Replace every `pokemons` table reference with `tracks`.
-2. Replace `pokemon` variable names with `track` throughout (or keep as generic `item`).
-3. The `generateOptions()` function for multiple choice: use `track.title` instead of `track.name`.
-4. The `question` broadcast payload: replace `pokemon` key with `track`.
-5. Scoring, timers, channel setup — all identical.
+The rules are in `supabase/functions/_shared/game.js`, so most changes are there: read from `tracks` instead of
+`quiz_pokemons`, and send the preview URL instead of the image. Scoring, timing and updates stay the same.
 
 ### Answer matching for music
 
 The existing `isAnswerCorrect` (Levenshtein fuzzy match) works well for song titles. Consider:
 
 ```js
-export function isTrackAnswerCorrect(userAnswer, track) {
+export function isTrackAnswerCorrect(userAnswer, track, allTitles) {
   // Accept if title matches
-  if (isAnswerCorrect(userAnswer, track.title)) return true
+  if (isAnswerCorrect(userAnswer, track.title, allTitles)) return true
   // Also accept "Artist - Title" format
   const combined = `${track.artist} ${track.title}`
-  if (isAnswerCorrect(userAnswer, combined)) return true
+  if (isAnswerCorrect(userAnswer, combined, allTitles)) return true
   return false
 }
 ```
@@ -797,4 +799,4 @@ npm run preview  # local preview of dist/
 
 9. **QR code join URL format.** The QR code uses `{origin}#/?join={roomCode}` to work with both hash-router and standard routing. `PlayerApp` reads this on mount and cleans the URL.
 
-8. **State vs Ref for game values.** Use `useState` for anything that drives component re-renders (display). Use `useRef` for values that only need to be read inside callbacks or timers (e.g. `questionIndexRef`, `allPokemonRef`).
+8. **State vs Ref for game values.** Use `useState` for anything that drives component re-renders (display). Use `useRef` for values that only need to be read inside callbacks or timers (e.g. `questionIndexRef`).

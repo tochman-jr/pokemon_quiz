@@ -12,7 +12,7 @@ stores state in Postgres and broadcasts it over a private Realtime channel. That
 
 ## Technical Context
 
-**Language/Version**: JavaScript (ES modules); Node.js 20 in CI, Deno in Edge Functions
+**Language/Version**: JavaScript (ES modules); Node.js 22 in CI, Deno in Edge Functions
 
 **Primary Dependencies**: React 18, Vite 6, React Router 7, supabase-js 2, Framer Motion 11
 
@@ -20,7 +20,7 @@ stores state in Postgres and broadcasts it over a private Realtime channel. That
 
 **Storage**: Supabase Postgres and Storage; `localStorage` for best scores
 
-**Testing**: None today; Vitest, jsdom and React Testing Library (decision D4)
+**Testing**: Vitest, jsdom, React Testing Library and an in-memory Postgres (decisions D4 and D8)
 
 **Target Platform**: Current mobile and desktop browsers, and TV or projector browsers
 
@@ -77,8 +77,8 @@ supabase/
 ├── config.toml              # New
 ├── migrations/
 └── functions/
-    ├── _shared/             # New: fuzzyMatch.js (moved from src/lib), gameRules.js
-    └── quiz-game/index.js   # New
+    ├── _shared/             # New: fuzzyMatch.js (moved from src/lib), game.js
+    └── quiz-game/index.ts   # New
 tests/                       # New
 .github/workflows/deploy.yml
 ```
@@ -91,4 +91,6 @@ moves to `supabase/functions/_shared/`, where both the function and the solo qui
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | An Edge Function and four tables | The owner wants Supabase to run the game; principles II and III | Judging in the host's browser allows impersonation and ends when the tab closes |
-| Three new development dependencies | Principle IV needs hook and component tests | Node's test runner cannot render React hooks alone |
+| `postgres` and `jose` in the Edge Function | Each request locks the room in one transaction (principle III); the function must verify ES256 sessions itself (principle II) | supabase-js cannot run a transaction; asking the Auth server adds a network call to every request |
+| Three development dependencies for hook and component tests | Principle IV | Node's test runner cannot render React hooks alone |
+| Three more for database tests (`@electric-sql/pglite`, `@electric-sql/pglite-socket`, `postgres`) | Principle IV: the rules are SQL, and access rules need a real Postgres | Mocking the database would not test either; Docker is not available |

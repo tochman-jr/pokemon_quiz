@@ -185,6 +185,13 @@ test('the name is hidden until the question closes', async () => {
   expect(JSON.stringify(sent)).not.toContain(name)
 })
 
+test('an answer does not reveal the name while others can still answer', async () => {
+  const { roomId } = await newGame({ mode: 'open' })
+  const name = await currentName(roomId)
+  expect(JSON.stringify(await answer(ANN, roomId, 'wrong'))).not.toContain(name)
+  expect(JSON.stringify(await answer(BOB, roomId))).not.toContain(name)
+})
+
 test('choices are four different names, including the right one', async () => {
   const { roomId, state } = await newGame()
   expect(new Set(state.question.options).size).toBe(4)
@@ -217,13 +224,22 @@ test('someone who joins mid-game gets the current question', async () => {
   expect(state.question.id).toBe((await call(HOST, 'state', { roomId })).state.question.id)
 })
 
-test('players with the same name are separate, and rejoining keeps the score', async () => {
+test('players with the same name look different, and rejoining keeps the name and score', async () => {
   const { roomId, code } = await newGame({ players: [ANN] })
   await answer(ANN, roomId)
   await call(EVE, 'join', { code, name: 'P0' })
   await call(ANN, 'leave', { roomId })
   const { state } = await call(ANN, 'join', { code, name: 'P0' })
-  expect(state.players.filter((p) => p.name === 'P0').map((p) => [p.id, p.points])).toEqual([[ANN, 5], [EVE, 0]])
+  expect(state.players.slice(1).map((p) => [p.id, p.name, p.points])).toEqual([[ANN, 'P0', 5], [EVE, 'P0 (2)', 0]])
+})
+
+test('distinct names stay within 20 characters', async () => {
+  const { state } = await call(HOST, 'create', { name: 'A'.repeat(20) })
+  await call(ANN, 'join', { code: state.room.code, name: 'a'.repeat(20) })
+  const joined = await call(BOB, 'join', { code: state.room.code, name: '🎉'.repeat(10) })
+  const last = await call(EVE, 'join', { code: state.room.code, name: '🎉'.repeat(10) })
+  expect(joined.state.players[1].name).toBe('a'.repeat(16) + ' (2)')
+  expect(last.state.players[3].name).toBe('🎉'.repeat(10) + ' (2)')
 })
 
 test('a TV host is not a player', async () => {

@@ -47,6 +47,7 @@ A group plays a full game. Everyone sees the same question, the first correct pl
 3. **Given** every player has answered incorrectly, **When** the last answer arrives, **Then** the game moves on without host action.
 4. **Given** a question was skipped, **When** a late answer for it arrives, **Then** the current question is unaffected.
 5. **Given** a game in progress, **When** someone joins, **Then** they see the same Pokémon as everyone else from the next question.
+6. **Given** the start page, **When** the host chooses party mode, **Then** the party screen opens and can be shown full screen.
 
 ---
 

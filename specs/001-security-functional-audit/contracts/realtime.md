@@ -11,10 +11,10 @@ never from the body.
 | `action` | Other fields | Who | Result |
 |----------|--------------|-----|--------|
 | `create` | `name` or null for a TV host | Anyone | `state` |
-| `join` | `code`, `name` | Anyone, if the room exists and is not full | `state` |
+| `join` | `code`, `name` (numbered if another player has it) | Anyone, if the room exists and is not full | `state` |
 | `state` | `roomId` | Member | `state`, for reconnecting |
 | `start` | `roomId`, `mode`, `generation`, `questionCount` | Host | `state` |
-| `answer` | `roomId`, `questionId`, `text` | Playing member, once, before close | `state` and `result`: `isCorrect`, `points`, `name` |
+| `answer` | `roomId`, `questionId`, `text` | Playing member, once, before close | `state` and `result`: `isCorrect`, `points` |
 | `reveal` | `roomId`, `questionIndex` | Host | `state` |
 | `advance` | `roomId`, `questionIndex`, `phase` | Any member when time is up; the host at any time (skip) | `state` |
 | `end` | `roomId` | Host | `state` |
