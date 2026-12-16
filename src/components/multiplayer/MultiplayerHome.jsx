@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Gamepad2, Link2 } from 'lucide-react'
 
-export default function MultiplayerHome({ onCreate, onJoin, onBack, initialCode }) {
+export default function MultiplayerHome({ onCreate, onJoin, onBack, initialCode, loading }) {
   const [mode, setMode]       = useState(initialCode ? 'join' : null)
   const [name, setName]       = useState('')
   const [code, setCode]       = useState(initialCode || '')
@@ -64,7 +64,8 @@ export default function MultiplayerHome({ onCreate, onJoin, onBack, initialCode 
           />
           <button
             type="submit"
-            className="font-bangers text-2xl tracking-widest bg-poke-yellow text-poke-navy py-4 rounded-2xl shadow-[0_5px_0_#C7A008] hover:translate-y-[2px] hover:shadow-[0_3px_0_#C7A008] transition-all"
+            disabled={loading}
+            className="disabled:opacity-40 font-bangers text-2xl tracking-widest bg-poke-yellow text-poke-navy py-4 rounded-2xl shadow-[0_5px_0_#C7A008] hover:translate-y-[2px] hover:shadow-[0_3px_0_#C7A008] transition-all"
           >
             CREATE ROOM
           </button>
@@ -97,7 +98,8 @@ export default function MultiplayerHome({ onCreate, onJoin, onBack, initialCode 
           />
           <button
             type="submit"
-            className="font-bangers text-2xl tracking-widest bg-poke-blue text-white py-4 rounded-2xl shadow-[0_5px_0_rgba(0,0,0,0.3)] hover:translate-y-[2px] transition-all"
+            disabled={loading}
+            className="disabled:opacity-40 font-bangers text-2xl tracking-widest bg-poke-blue text-white py-4 rounded-2xl shadow-[0_5px_0_rgba(0,0,0,0.3)] hover:translate-y-[2px] transition-all"
           >
             JOIN ROOM
           </button>

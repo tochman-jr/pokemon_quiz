@@ -8,12 +8,11 @@
  * Players join from their phones/laptops using the displayed room code.
  */
 
-import { useState, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import {
-  Star, Trophy, Eye, SkipForward, LogOut, Users, Type, List,
-  Hash, Play, Tv2, CheckCircle2, RotateCcw, Target,
+  Star, Trophy, Eye, SkipForward, LogOut, Users, Type,
+  Hash, Globe, Play, Tv2, CheckCircle2, RotateCcw, Target,
 } from 'lucide-react'
 import { useMultiplayer } from '../../hooks/useMultiplayer'
 
@@ -31,7 +30,7 @@ function PlayerCard({ player, rank, answered = false, flashKey }) {
   return (
     <motion.div
       layout
-      layoutId={`tv-player-${player.name}`}
+      layoutId={`tv-player-${player.id}`}
       initial={{ opacity: 0, x: 40 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 40 }}
@@ -91,7 +90,7 @@ function PlayerCard({ player, rank, answered = false, flashKey }) {
 
 // ── Setup screen (before room is created) ─────────────────────────────────────
 
-function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCount, onCreate }) {
+function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCount, generation, onSetGeneration, onCreate, loading }) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -170,11 +169,33 @@ function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCoun
             </div>
           </div>
 
+          {/* Generation */}
+          <div className="flex flex-col gap-3">
+            <p className="font-nunito text-blue-300 font-700 uppercase tracking-widest text-sm flex items-center gap-2">
+              <Globe className="w-4 h-4" /> Generation
+            </p>
+            <div className="flex gap-3">
+            {[['gen1', 'Gen 1'], ['gen2', 'Gen 2'], ['both', 'Both']].map(([val, label]) => (
+              <button
+                key={val}
+                onClick={() => onSetGeneration(val)}
+                className={`flex-1 font-bangers text-xl tracking-widest py-4 rounded-2xl transition-all
+                  ${generation === val
+                    ? 'bg-poke-yellow text-poke-navy shadow-[0_3px_0_#C7A008]'
+                    : 'bg-poke-dark-blue text-blue-300 border border-poke-blue/30 hover:bg-poke-blue/20'}`}
+              >
+                {label}
+              </button>
+            ))}
+            </div>
+          </div>
+
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={onCreate}
-            className="w-full font-bangers text-4xl tracking-widest bg-poke-yellow text-poke-navy py-6 rounded-2xl shadow-[0_8px_0_#C7A008] hover:shadow-[0_4px_0_#C7A008] hover:translate-y-1 transition-all flex items-center justify-center gap-3"
+            disabled={loading}
+            className="disabled:opacity-40 w-full font-bangers text-4xl tracking-widest bg-poke-yellow text-poke-navy py-6 rounded-2xl shadow-[0_8px_0_#C7A008] hover:shadow-[0_4px_0_#C7A008] hover:translate-y-1 transition-all flex items-center justify-center gap-3"
           >
             <Play className="w-8 h-8 fill-current" /> CREATE ROOM
           </motion.button>
@@ -186,7 +207,7 @@ function SetupScreen({ gameMode, onSetGameMode, questionCount, onSetQuestionCoun
 
 // ── Lobby screen ──────────────────────────────────────────────────────────────
 
-function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount, onSetQuestionCount, onStart }) {
+function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount, onSetQuestionCount, generation, onSetGeneration, onStart, onLeave, loading }) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -247,7 +268,7 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
                 </motion.p>
               ) : players.map((p) => (
                 <motion.div
-                  key={p.name}
+                  key={p.id}
                   layout
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -284,6 +305,23 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
             ))}
           </div>
 
+          {/* Generation */}
+          <p className="font-nunito text-blue-400 text-xs uppercase tracking-widest mt-1">Generation</p>
+          <div className="flex gap-2">
+            {[['gen1', 'Gen 1'], ['gen2', 'Gen 2'], ['both', 'Both']].map(([val, label]) => (
+              <button
+                key={val}
+                onClick={() => onSetGeneration(val)}
+                className={`flex-1 font-bangers text-lg tracking-widest py-2 rounded-xl transition-all
+                  ${generation === val
+                    ? 'bg-poke-yellow text-poke-navy shadow-[0_3px_0_#C7A008]'
+                    : 'bg-poke-dark-blue text-blue-300 border border-poke-blue/30 hover:bg-poke-blue/20'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {/* Question count */}
           <p className="font-nunito text-blue-400 text-xs uppercase tracking-widest mt-1">Questions</p>
           <div className="flex gap-2 flex-wrap">
@@ -304,10 +342,13 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
 
         <button
           onClick={onStart}
-          disabled={players.length < 1}
+          disabled={players.length < 1 || loading}
           className="mt-auto font-bangers text-3xl tracking-widest bg-poke-yellow text-poke-navy py-5 rounded-2xl shadow-[0_6px_0_#C7A008] hover:shadow-[0_3px_0_#C7A008] hover:translate-y-1 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3"
         >
           <Play className="w-6 h-6 fill-current" /> START GAME!
+        </button>
+        <button onClick={onLeave} className="font-nunito text-blue-300 text-sm hover:text-white transition-colors">
+          ← Close room
         </button>
       </div>
     </motion.div>
@@ -317,8 +358,8 @@ function LobbyScreen({ roomCode, players, gameMode, onSetGameMode, questionCount
 // ── Game screen ───────────────────────────────────────────────────────────────
 
 function GameScreen({
-  pokemon, phase, silhouetteCountdown, firstCorrect, questionIndex, totalQuestions,
-  players, answeredSet,
+  pokemon, phase, silhouetteCountdown, firstCorrect,
+  players,
   onReveal, onSkip, onQuit,
 }) {
   const sorted = [...players].sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
@@ -397,14 +438,14 @@ function GameScreen({
                       <motion.img
                         key="rev"
                         src={pokemon.image_url}
-                        alt={pokemon.name}
+                        alt={pokemon.name ?? 'Unnamed Pokémon'}
                         className="w-72 h-72 xl:w-88 xl:h-88 object-contain select-none"
                         initial={{ opacity: 0, scale: 0.75 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ type: 'spring', stiffness: 220, damping: 18 }}
                         draggable={false}
                       />
-                      <motion.div
+                      {pokemon.name && <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.15 }}
@@ -416,7 +457,7 @@ function GameScreen({
                         <span className="block font-nunito text-blue-300 text-sm mt-1">
                           #{String(pokemon.number).padStart(3, '0')}
                         </span>
-                      </motion.div>
+                      </motion.div>}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -462,10 +503,10 @@ function GameScreen({
           <AnimatePresence>
             {sorted.map((player, i) => (
               <PlayerCard
-                key={player.name}
+                key={player.id}
                 player={player}
                 rank={i}
-                answered={answeredSet?.has(player.name)}
+                answered={player.answered}
               />
             ))}
           </AnimatePresence>
@@ -514,7 +555,7 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
             const podiumH = [heights[1], heights[0], heights[2]][idx]
             return (
               <motion.div
-                key={p.name}
+                key={p.id}
                 initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 + idx * 0.12 }}
                 className="flex flex-col items-center gap-2"
@@ -561,7 +602,7 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
             const acc = p.total > 0 ? Math.round(((p.correct ?? 0) / p.total) * 100) : 0
             return (
               <motion.div
-                key={p.name}
+                key={p.id}
                 initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.06 }}
                 className={`flex items-center gap-3 rounded-2xl px-4 py-3
@@ -594,11 +635,11 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
               {gameHistory.map((q, i) => (
                 <div key={i} className="flex items-center gap-2 bg-poke-navy/60 rounded-xl px-3 py-2">
                   <span className="font-bangers text-sm text-blue-400 w-6 text-right shrink-0">{i + 1}</span>
-                  {q.pokemon?.image_url && (
-                    <img src={q.pokemon.image_url} alt={q.pokemon.name} className="w-7 h-7 object-contain shrink-0" />
+                  {q.imageUrl && (
+                    <img src={q.imageUrl} alt={q.name} className="w-7 h-7 object-contain shrink-0" />
                   )}
                   <span className="font-nunito font-700 text-white text-sm flex-1 truncate capitalize">
-                    {q.pokemon?.name ?? '?'}
+                    {q.name}
                   </span>
                   {q.winnerName ? (
                     <span className="font-nunito text-xs text-green-300 shrink-0">🏅 {q.winnerName}</span>
@@ -619,18 +660,6 @@ function ResultsScreen({ players, gameHistory, onPlayAgain, onNewGame }) {
 
 export default function TvHostView() {
   const multi = useMultiplayer()
-
-  const [answeredSet, setAnsweredSet] = useState(new Set())
-  useEffect(() => {
-    setAnsweredSet(new Set())
-  }, [multi.questionIndex])
-
-  // Add player name to answered set when firstCorrect fires
-  useEffect(() => {
-    if (multi.firstCorrect) {
-      setAnsweredSet((prev) => new Set([...prev, multi.firstCorrect]))
-    }
-  }, [multi.firstCorrect])
 
   return (
     <div className="fixed inset-0 bg-poke-navy overflow-hidden flex flex-col">
@@ -660,7 +689,7 @@ export default function TvHostView() {
             <div className="text-center">
               <p className="font-nunito text-blue-400 text-xs">QUESTION</p>
               <p className="font-bangers text-2xl text-poke-yellow">
-                {multi.questionIndex + 1} / {multi.allPokemonLength ?? '?'}
+                {multi.questionIndex + 1} / {multi.totalQuestions}
               </p>
             </div>
           )}
@@ -689,6 +718,9 @@ export default function TvHostView() {
               onSetGameMode={multi.setGameMode}
               questionCount={multi.questionCount}
               onSetQuestionCount={multi.setQuestionCount}
+              generation={multi.generation}
+              onSetGeneration={multi.setGeneration}
+              loading={multi.loading}
               onCreate={multi.createRoomAsTV}
             />
           )}
@@ -701,7 +733,11 @@ export default function TvHostView() {
               onSetGameMode={multi.setGameMode}
               questionCount={multi.questionCount}
               onSetQuestionCount={multi.setQuestionCount}
+              generation={multi.generation}
+              onSetGeneration={multi.setGeneration}
+              loading={multi.loading}
               onStart={multi.startGame}
+              onLeave={multi.leaveRoom}
             />
           )}
           {multi.screen === 'game' && (
@@ -711,9 +747,7 @@ export default function TvHostView() {
               phase={multi.phase}
               silhouetteCountdown={multi.silhouetteCountdown}
               firstCorrect={multi.firstCorrect}
-              questionIndex={multi.questionIndex}
               players={multi.players}
-              answeredSet={answeredSet}
               onReveal={multi.revealImage}
               onSkip={multi.skipQuestion}
               onQuit={multi.quitGame}
@@ -724,8 +758,8 @@ export default function TvHostView() {
               key="results"
               players={multi.players}
               gameHistory={multi.gameHistory}
-              onPlayAgain={() => multi.setScreen('lobby')}
-              onNewGame={() => multi.setScreen('home')}
+              onPlayAgain={multi.playAgain}
+              onNewGame={multi.leaveRoom}
             />
           )}
         </AnimatePresence>

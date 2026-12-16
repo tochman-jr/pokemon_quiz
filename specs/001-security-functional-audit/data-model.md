@@ -1,7 +1,7 @@
 # Data Model
 
 All tables have Row Level Security. Visitors can read `quiz_pokemons` only. The `quiz-game` Edge Function
-reads and writes the rest with the secret key. The prefix keeps the quiz apart from Sector 66 in the same project.
+reads and writes the rest over a direct database connection. The prefix keeps the quiz apart from anything else in the same project.
 
 ### Pokemon (`quiz_pokemons`)
 
@@ -21,10 +21,12 @@ reads and writes the rest with the secret key. The prefix keeps the quiz apart f
 | `host_id` | The creator's user id |
 | `status` | `lobby`, `playing` or `finished` |
 | `mode` | `open` or `choice` |
-| `generation` | `gen1`, `gen2` or `both` |
-| `question_count` | 0 (all), 5, 10, 15 or 20 |
-| `game_number` | Integer, 0 or more; goes up by one on each start |
 | `question_index` | Integer, 0 or more |
+| `phase` | `question` or `answer` |
+| `reveals_at` | Start plus 5 seconds, or now on host reveal |
+| `closes_at` | Start plus 30 seconds; shortened to 3 seconds after the first correct answer, or to now when all have answered |
+| `next_at` | When the next question may start: 2.5 seconds after closing |
+| `version` | Goes up by one on every change |
 | `created_at` | Set by the database; rooms older than 24 hours are deleted when a new room is created |
 
 ### Player (`quiz_players`)
@@ -34,6 +36,7 @@ reads and writes the rest with the secret key. The prefix keeps the quiz apart f
 | `room_id`, `user_id` | Primary key together; `user_id` comes from the verified session |
 | `name` | Trimmed, 1-20 characters; not unique |
 | `is_playing` | False for a TV host, which is left out of the player list |
+| `left_at` | Null while in the room |
 
 A room has at most 20 playing players.
 
@@ -42,11 +45,9 @@ A room has at most 20 playing players.
 | Field | Rule |
 |-------|------|
 | `id` | UUID |
-| `room_id`, `game_number`, `index` | Unique together |
+| `room_id`, `index` | Unique together |
 | `pokemon_id` | References Pokemon; not sent to clients before the question closes |
 | `options` | Empty for `open`; 4 distinct names, including the answer, for `choice` |
-| `reveals_at` | Start plus 5 seconds, or now on host reveal |
-| `closes_at` | Start plus 30 seconds; shortened to 3 seconds after the first correct answer or the last player's answer |
 | `winner_id` | Null, or the first correct player; set once |
 
 ### Answer (`quiz_answers`)
@@ -54,16 +55,15 @@ A room has at most 20 playing players.
 | Field | Rule |
 |-------|------|
 | `question_id`, `user_id` | Unique together, so each player answers once |
-| `text` | 1-40 characters |
 | `is_correct` | Set by the function |
 | `points` | 0, 1, 3 or 5; set by the function |
 
-Scores are the sum of `Answer.points` for the room's current `game_number`. They are never stored,
-so a new game starts at zero and nothing can be counted twice.
+Scores are the sum of `Answer.points` in the room. They are never stored, and starting a game deletes the
+previous questions and answers, so it starts at zero and nothing can be counted twice.
 
 ## Question states
 
 `silhouette` (before `reveals_at`) → `image` → `closed` (after `closes_at`) → next question or results
 
 No server timer is needed. Each client calls `advance` when `closes_at` passes. The function checks the
-time and moves on only if `question_index` is still the one the client named, so only the first call counts.
+time and moves on only if `question_index` and `phase` are still the ones the client named, so only the first call counts.

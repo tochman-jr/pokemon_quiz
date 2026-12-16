@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - run: npm audit --omit=dev --audit-level=high
+
+      - run: npm test
 
       - run: npm run build
         env:

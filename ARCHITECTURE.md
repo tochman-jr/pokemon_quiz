@@ -41,9 +41,9 @@ This document captures every architectural decision, pattern, and implementation
 | Image processing | Jimp | 0.22 |
 | QR code | qrcode.react | 4 |
 | Fonts | Google Fonts (Bangers, Nunito) | — |
-| Prod server | `serve` (static) | 14 |
+| Hosting | GitHub Pages | — |
 
-**Key principle:** the entire backend is Supabase. There is no custom server — multiplayer runs entirely over Supabase Realtime channels. The app is fully static (Vite build → `serve dist`).
+**Key principle:** the entire backend is Supabase. There is no custom server — multiplayer runs in one Supabase Edge Function and Supabase Realtime. The app is fully static (Vite build → GitHub Pages).
 
 ---
 
@@ -55,7 +55,6 @@ This document captures every architectural decision, pattern, and implementation
 ├── tailwind.config.js          # Custom colors, fonts, keyframes
 ├── postcss.config.js           # Autoprefixer
 ├── package.json                # Scripts: dev / build / test / import-pokemon
-├── Procfile                    # Heroku/Render: web: npm start
 ├── .env.local                  # Supabase URL and keys (not committed)
 │
 ├── scripts/
@@ -74,11 +73,10 @@ This document captures every architectural decision, pattern, and implementation
     │
     ├── lib/
     │   ├── supabase.js         # Singleton supabase client
-    │   └── fuzzyMatch.js       # Levenshtein-based answer checker
     │
     ├── hooks/
     │   ├── useQuiz.js          # All solo-mode state & logic
-    │   └── useMultiplayer.js   # All multiplayer state, channels & logic
+    │   └── useMultiplayer.js   # Multiplayer client: requests, updates, countdown
     │
     └── components/
         ├── Header.jsx          # Top bar: logo + score chips + streak
@@ -298,7 +296,7 @@ There is **no URL-based navigation** for solo/multiplayer — it is controlled b
 | `options` | string[] | 4 pokemon names for multiple choice (empty in open mode) |
 | `bestScore` | `{ points, streak }` | All-time best from localStorage |
 | `streakMilestone` | number \| null | Fires at multiples of 5 streak for overlay |
-| `roundComplete` | boolean | True every 20 questions for summary screen |
+| `roundComplete` | boolean | True after the last question's feedback |
 
 ### Key behaviours
 
@@ -314,14 +312,13 @@ allPokemonRef.current = data   // kept for generateOptions
 **Advance to next:**
 - Sets next pokemon, resets `answer`, `feedback`, `revealed`, `phase`.
 - Preloads next image (`new Image().src = ...`) to avoid flicker.
-- When queue depletes, re-shuffles in place (infinite loop).
-- Every 20 questions sets `roundComplete = true` (triggers SoloSummary overlay).
+- After the last question, sets `roundComplete = true`, which shows SoloSummary.
 
 **Score on correct answer:**
 - Silhouette phase: +3 pts
 - Image phase: +1 pt
 
-**Auto-advance timer:** `FEEDBACK_DURATION = 2000ms` after answer/skip → `nextPokemon()`.
+**Auto-advance timer:** `FEEDBACK_DURATION = 2000ms` after answer/skip → `nextQuestion()`.
 
 **LocalStorage best score:**
 ```js
@@ -374,205 +371,27 @@ Options regenerate automatically via a `useEffect` watching `pokemon`. Changing 
 
 ## 9. Multiplayer System — `useMultiplayer` Hook
 
-**File:** `src/hooks/useMultiplayer.js`
+The server runs the game. Browsers send requests and show the state they get back.
 
-This is the most complex piece of the codebase. It manages:
-- Room creation / joining / presence
-- Game state synchronisation between all players via Supabase Realtime
-- Host-driven game flow
-- Multiple choice vs open-answer modes
-- Per-question history for results screen
-
-### Reactive score state fix
-
-The player's own score is stored in both a `useRef` (for use inside channel callbacks without stale-closure issues) **and** a `useState` mirror (`myScoreState`). The hook returns the state version so React re-renders reliably:
-
-```js
-const myScore = useRef({ points: 0, correct: 0, total: 0 })
-const [myScoreState, setMyScoreState] = useState({ points: 0, correct: 0, total: 0 })
-
-// Always update both together:
-function updateScore(next) {
-  myScore.current = next
-  setMyScoreState(next)
-}
-```
-
-### Player cap
-
-When a new player subscribes (joins the channel), the host checks `players.length >= 20` and — if over the cap — the new client's subscription is allowed but game start is blocked via a guard. (The cap is enforced in the UI: the lobby shows a warning and the host cannot start with > 20 players.)
-
-### Host disconnect handling
-
-A `beforeunload` event listener fires `broadcast('host_left', {})` when the host closes the tab. Remaining players receive `host_left` and `hostLeft` state is set `true` — `MultiplayerGame` shows a WifiOff banner.
-
-### Sound effects
-
-The hook imports `sounds` from `src/lib/sounds.js` and calls:
-- `sounds.correct()` / `sounds.wrong()` on answer submission
-- No sounds on skip (handled by solo hook only)
-
-### Architecture: Host-Driven Model
-
-The **host** (room creator) is the single source of truth. It:
-1. Shuffles and owns the game's pokemon list
-2. Controls timers (`silhouetteTimer`, `feedbackTimer`)
-3. Calls `advanceQuestion()` to move to the next question
-4. Broadcasts all state changes to other players
-
-**Important Supabase quirk:** A client does NOT receive its own broadcasts. So after the host broadcasts, it also updates its own local state directly in the same function.
-
-### Supabase Realtime — Channel setup
-
-```js
-const channel = supabase.channel(`room:${code}`, {
-  config: { presence: { key: name } },
-})
-channel.subscribe(async (status) => {
-  if (status === 'SUBSCRIBED') {
-    await channel.track({ name, points: 0, correct: 0, total: 0 })
-  }
-})
-channelRef.current = channel
-```
-
-**Channel name pattern:** `room:<ROOMCODE>` (e.g. `room:AB3XY`)
-
-### Presence — Player List
-
-```js
-channel.on('presence', { event: 'sync' }, () => {
-  const list = Object.values(channel.presenceState())
-    .flat()
-    .map(p => p.meta ?? p)
-  setPlayers(list)
-})
-```
-
-Each player tracks `{ name, points, correct, total }`. When a player scores, the host updates via `channel.track()` with new totals — this triggers a `presence: sync` event on all clients and live-updates the leaderboard.
-
-### Broadcast Events
-
-#### `question` (host → all)
-```js
-broadcast('question', {
-  index: 0,
-  gameList: shuffled,  // only on Q0, syncs the shuffle to all players
-  gameMode: 'open',    // 'open' | 'choice'
-  options: [],         // MC options array (empty in open mode)
-  pokemon: shuffled[0] // included so TV/late-joiners can show the image
-})
-```
-
-#### `correct_answer` (player → all)
-```js
-broadcast('correct_answer', {
-  name: playerName,
-  points: pointsEarned,
-  phase: 'silhouette' | 'image'
-})
-```
-On receiving this, all clients update the leaderboard. The host also starts the `FEEDBACK_DURATION` timer to advance.
-
-#### `reveal_image` (host → all)
-```js
-broadcast('reveal_image', {})
-```
-Transitions all clients from `phase: 'silhouette'` to `phase: 'image'`.
-
-#### `game_over` (host → all)
-```js
-broadcast('game_over', {})
-```
-All clients save their last question to history and navigate to results screen.
-
-### Timers
-
-| Timer | Duration | Purpose |
-|---|---|---|
-| `silTimerRef` | 5000ms | Auto-reveal image after silhouette phase |
-| `silCountRef` | 1s interval | Countdown display (5→4→3…) |
-| `feedTimerRef` | 3000ms | Advance to next question after correct answer |
-
-**Critical:** Timers use `useRef` (not `useState`) so `clearTimeout`/`clearInterval` always works without stale closures.
-
-### Stale Closure Problem & Solution
-
-Multiplayer uses many refs to avoid stale closures inside channel event handlers:
-
-```js
-const questionIndexRef = useRef(0)   // mirrors questionIndex state
-const allPokemonRef    = useRef([])   // mirrors allPokemon state
-const advanceRef       = useRef(null) // always points to latest advanceQuestion fn
-```
-
-`advanceRef.current = advanceQuestion` is set on every render, so channel callbacks (which capture the ref at subscription time) always call the latest version.
-
-### Multiple Choice Mode
-
-```js
-function generateOptions(correctPokemon, fullList) {
-  const wrong = fullList
-    .filter(p => p.id !== correctPokemon.id)
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 3)
-    .map(p => p.name)
-  return [correctPokemon.name, ...wrong].sort(() => Math.random() - 0.5)
-}
-```
-
-Options are generated by the host and sent in the `question` broadcast so all players see the same 4 choices.
-
-### Multiplayer Scoring
-
-| Situation | Points |
+| Part | File |
 |---|---|
-| Silhouette phase, first correct | 5 |
-| Silhouette phase, already answered | 3 |
-| Image phase, first correct | 3 |
-| Image phase, already answered | 1 |
-| Wrong / skipped | 0 |
+| Rules | `supabase/functions/_shared/game.js` |
+| Edge Function: checks the session, calls the rules | `supabase/functions/quiz-game/index.ts` |
+| Tables and the Realtime access rule | `supabase/migrations/20261216150315_create_quiz_game_tables.sql` |
+| Client | `src/hooks/useMultiplayer.js` |
 
-### Screen State Machine
+- **Identity:** each browser signs in anonymously. The function verifies the token's signature itself.
+- **Requests:** `create`, `join`, `state`, `start`, `answer`, `reveal`, `advance`, `end` and `leave`. Each one locks
+  the room's row, so simultaneous requests run one at a time.
+- **Updates:** every change sends the complete state on the private channel `quiz:<room id>`. `version` rises each
+  time, and clients ignore older versions. Only room members can listen, and no client can send.
+- **The name** is sent only when the question has closed, or to a player who has answered.
+- **Time:** deadlines are stored with the room. There is no server timer: when time is up, clients ask the server to
+  `advance`, the host first and others a second or two later. Only the first request counts, so the game
+  continues without the host.
+- **Leaving:** the longest-present player becomes host. Empty rooms are deleted, and others after 24 hours.
 
-```
-'home' → 'lobby' → 'game' → 'results'
-```
-Controlled by `setScreen()` inside the hook. Components render conditionally based on `multi.screen`.
-
-### TV / Spectator Mode
-
-The TV creates a room with `createRoomAsTV()`:
-- Generates a room code but joins with `skipPresence: true`
-- This means `__TV__` never appears in the player list
-- The TV is the host — it controls the game via `TvHostView`
-
-### Exported API
-
-```js
-{
-  // State
-  screen, playerName, roomCode, isHost, players,
-  pokemon, phase, silhouetteCountdown,
-  feedback, answer, setAnswer, answered, firstCorrect,
-  gameMode, setGameMode: (mode) => { gameModeRef.current = mode; setGameMode(mode) },
-  questionCount, setQuestionCount: (n) => { questionCountRef.current = n; setQuestionCount(n) },
-  options, gameHistory,
-  hostLeft,          // boolean — host disconnected mid-game (shows banner)
-  loading, error,
-  myScore: myScoreState,  // { points, correct, total } — reactive state (NOT a ref)
-
-  // Actions
-  createRoom,        // (name) → generate code, join channel, lobby
-  createRoomAsTV,    // () → host-only, no presence
-  joinRoom,          // (name, code) → join channel, lobby
-  startGame,         // () → shuffle, broadcast Q0, set screen='game'
-  submitAnswer,      // (userAnswer) → check, broadcast, update score
-  revealImage,       // () → setPhase('image'), broadcast reveal_image
-  skipQuestion,      // () → host-only, advances immediately
-  quitGame,          // () → broadcast game_over, set screen='results'
-}
-```
+A question closes when everyone has answered, 3 seconds after the first correct answer, or after 30 seconds.
 
 ---
 
@@ -647,10 +466,10 @@ export default sounds
 
 ## 12. Fuzzy Answer Matching
 
-**File:** `src/lib/fuzzyMatch.js`
+**File:** `supabase/functions/_shared/fuzzyMatch.js`
 
 ```js
-import { isAnswerCorrect } from '../lib/fuzzyMatch'
+import { isAnswerCorrect } from '../../supabase/functions/_shared/fuzzyMatch'
 const ok = isAnswerCorrect(userInput, correctName)
 ```
 
@@ -769,42 +588,18 @@ Full-screen TV interface at `/board`. Uses `useMultiplayer` as host. Three sub-s
 
 ## 15. Multiplayer Event Protocol
 
-Complete message flow for a game:
+```
+PLAYER                     quiz-game FUNCTION                 EVERYONE IN THE ROOM
+  |-- answer ----------------->|                                      |
+  |                            | lock room, check time, give points   |
+  |<-- isCorrect, points ------|                                      |
+  |                            |-- state (version n+1) -------------->|
+  |                            |                                      |
+  |-- advance (time is up) --->|                                      |
+  |                            |-- state (version n+2) -------------->|
+```
 
-```
-HOST                                PLAYERS                         TV VIEW
- |                                     |                               |
- |-- presence track ------------------>|                               |
- |                                     |-- presence track ------------>|
- |                                     |   (all sync player list)      |
- |                                     |                               |
- | [host presses START]                |                               |
- | shuffle list                        |                               |
- | update own state (Q0)               |                               |
- |-- broadcast: question{index:0, ---->|                               |
- |     gameList, gameMode, options,    |  update pokemon, start timer  |
- |     pokemon}                        |                               |
- |                                     |                               |
- | start silhouette timer (5s)         | start silhouette timer (5s)   |
- |                                     |                               |
- | [player answers correctly]          |                               |
- |                                     |-- broadcast: correct_answer-->|
- |                                     |   {name, points, phase}       |
- | receive correct_answer              |                               |
- | update leaderboard                  | update leaderboard            |
- | start feedback timer (3s)           |                               |
- |                                     |                               |
- | [feedback timer fires]              |                               |
- | advanceQuestion(Q1)                 |                               |
- | update own state (Q1)               |                               |
- |-- broadcast: question{index:1, ---->|                               |
- |     gameMode, options, pokemon}     | update for Q1                 |
- |                                     |                               |
- | [all questions done]                |                               |
- | update own state → 'results'        |                               |
- |-- broadcast: game_over ------------>|                               |
- |                                     | save history, show results    |
-```
+There is one event, `state`. `publicState` in `game.js` defines its fields.
 
 ---
 
@@ -985,40 +780,20 @@ npm run build    # outputs to dist/
 npm run preview  # local preview of dist/
 ```
 
-### Production with `serve`
+### GitHub Pages
 
-```bash
-npm start        # runs: serve dist
-```
-
-The `Procfile` (for Heroku/Render):
-```
-web: npm start
-```
-
-### Environment variables on the hosting platform
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the platform's environment settings. For a new project, create a new Supabase project and get these from **Settings → API Keys**.
-
-`VITE_BASE` can be set to a sub-path if deploying to a subdirectory (e.g. `/music-quiz/`).
+`.github/workflows/deploy.yml` tests, builds and publishes each push to `master`. It sets `VITE_BASE` to
+`/pokemon_quiz/`, because the site is served from a sub-path. See the README for setup.
 
 ---
 
 ## Common Gotchas
-
-1. **Supabase doesn't deliver broadcasts to sender.** After broadcasting, always update host state directly — don't rely on receiving your own broadcast.
 
 2. **Stale closures in channel handlers.** Use `useRef` for any value that channel event handlers need to read. Update refs alongside state setters.
 
 3. **Spotify previews aren't available for all tracks.** Always filter `track.preview_url !== null` when seeding and querying.
 
 4. **Autoplay is blocked by browsers.** Audio playback requires a user gesture. The simplest solution: provide a visible "▶ Play" button that starts the audio, or use the answer submit form interaction as the gesture.
-
-5. **Multiple choice options must be broadcast by host.** Don't generate them client-side from a local shuffle — all players need the same options, so they must come from the `question` broadcast payload.
-
-6. **Re-shuffle on queue depletion.** In `useQuiz`, when the queue runs out, re-shuffle the existing array in-place (don't re-fetch from DB) to keep the game infinite without extra network calls.
-
-7. **TV view joins without presence.** Pass `skipPresence: true` / don't call `channel.track()` from the TV to avoid the TV name appearing in the player list.
 
 9. **QR code join URL format.** The QR code uses `{origin}#/?join={roomCode}` to work with both hash-router and standard routing. `PlayerApp` reads this on mount and cleans the URL.
 

@@ -22,4 +22,3 @@ Expected at commit `fa3fb63`: 18 failed, 2 passed. No backend is needed.
    leave. Scores match everywhere and no reload is needed.
 6. Join mid-game from a third phone: the next question matches the TV.
 7. Turn off the host's network during a game: the game continues to the results.
-8. Open Sector 66: players and scores load as before.

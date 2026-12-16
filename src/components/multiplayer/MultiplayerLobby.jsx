@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { User, Type, List, Hash, Globe, Copy, Check } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 
-const COUNT_OPTIONS = [5, 10, 15, 20, 0] // 0 = Unlimited
+const COUNT_OPTIONS = [5, 10, 15, 20, 0] // 0 = all
 const GEN_OPTIONS = [
   { value: 'gen1', label: 'Gen 1', sub: '#1–151' },
   { value: 'gen2', label: 'Gen 2', sub: '#152–251' },
@@ -15,7 +15,7 @@ export default function MultiplayerLobby({
   gameMode, onSetGameMode,
   questionCount, onSetQuestionCount,
   generation, onSetGeneration,
-  onStart,
+  onStart, onLeave, loading,
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -67,7 +67,7 @@ export default function MultiplayerLobby({
         </p>
         {players.map((p) => (
           <div
-            key={p.name}
+            key={p.id}
             className="flex items-center gap-3 bg-poke-navy/60 rounded-sm px-4 py-2"
           >
             <User className="w-4 h-4 text-blue-300 shrink-0" />
@@ -125,7 +125,7 @@ export default function MultiplayerLobby({
                     : 'bg-poke-dark-blue text-blue-300 border border-poke-blue/30 hover:bg-poke-blue/20'
                 }`}
               >
-                {n === 0 ? 'Unlimited' : n}
+                {n === 0 ? 'All' : n}
               </button>
             ))}
           </div>
@@ -160,7 +160,7 @@ export default function MultiplayerLobby({
       {isHost ? (
         <button
           onClick={onStart}
-          disabled={players.length < 1}
+          disabled={players.length < 1 || loading}
           className="font-bangers text-3xl tracking-widest bg-poke-yellow text-poke-navy px-14 py-4 rounded-2xl shadow-[0_6px_0_#C7A008] hover:shadow-[0_3px_0_#C7A008] hover:translate-y-[3px] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
         >
           START GAME!
@@ -170,6 +170,12 @@ export default function MultiplayerLobby({
           Waiting for host to start…
         </p>
       )}
+      <button
+        onClick={onLeave}
+        className="font-nunito text-blue-300 text-sm hover:text-white transition-colors"
+      >
+        ← Leave room
+      </button>
     </motion.div>
   )
 }

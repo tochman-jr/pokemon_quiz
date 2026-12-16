@@ -102,20 +102,13 @@ No cross-site scripting was found: React escapes player text, and there is no `d
   14 remain in development packages.
 - **Alternatives considered**: `--force` upgrades Puppeteer across a major version; do that separately.
 
-### D6. Silosis is the Supabase project
+### D6. An existing Supabase project is used
 
-- **Decision**: Use the existing Silosis project (`hyfybqazjjoyyoiqleqy`, `eu-north-1`), shared with the owner's
-  game Sector 66. Owner's choice; restored on 2026-12-16.
-- **Review after restoring**: Two tables, `public.players` and `public.scores`, holding 33 players and 29 scores from two games (`sector66` and `silosis`). No storage
-  buckets, Edge Functions, recorded migrations or users.
-- **Anonymous sign-in**: Adds no access to Sector 66. Its policies already apply to everyone, signed in or not.
-- **Sharing rules**: Every quiz table and the function start with `quiz_` or `quiz-`, because `players` is taken.
-  Never change or drop a Sector 66 object. Never run `supabase config push`, which would overwrite settings
-  for both games, or `supabase db reset` against this project. Apply each migration file on its own.
+- **Decision**: Use a project the owner already has, instead of a new one.
+- **Sharing rules**: Every quiz table and the function start with `quiz_` or `quiz-`. Never change other objects
+  in the project. Never run `supabase config push` or `supabase db reset` against it. Apply each migration file
+  on its own.
 - **Alternatives considered**: A dedicated project gives full isolation at a similar cost.
-- **Seen in Sector 66, outside this audit's scope**: anyone can update any row in `players` and insert any row
-  in `scores`, so names and high scores can be forged. Anyone can also read every player's device name and
-  installation ID. Nothing was changed.
 
 ### D7. Frontend hosting
 

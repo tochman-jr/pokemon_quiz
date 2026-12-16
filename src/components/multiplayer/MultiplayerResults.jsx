@@ -10,7 +10,7 @@ const RANK_STYLE = [
 
 export default function MultiplayerResults({
   players,
-  playerName,
+  userId,
   gameHistory = [],
   isHost,
   onPlayAgain,
@@ -19,7 +19,7 @@ export default function MultiplayerResults({
   const [tab, setTab] = useState('leaderboard')
   const sorted = [...players].sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
   const winner = sorted[0]
-  const isWinner = winner?.name === playerName
+  const isWinner = winner?.id === userId
 
   return (
     <motion.div
@@ -76,12 +76,12 @@ export default function MultiplayerResults({
               p.total > 0 ? Math.round(((p.correct ?? 0) / p.total) * 100) : 0
             return (
               <motion.div
-                key={p.name}
+                key={p.id}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.07 }}
                 className={`flex items-center gap-3 rounded-2xl px-4 py-3
-                  ${p.name === playerName
+                  ${p.id === userId
                     ? 'bg-poke-yellow text-poke-navy'
                     : 'bg-poke-dark-blue text-white border border-poke-blue/30'}`}
               >
@@ -127,10 +127,10 @@ export default function MultiplayerResults({
               >
                 {/* Left: image */}
                 <div className="shrink-0 w-14 h-14 bg-poke-dark-blue rounded-xl flex items-center justify-center">
-                  {q.pokemon?.image_url ? (
+                  {q.imageUrl ? (
                     <img
-                      src={q.pokemon.image_url}
-                      alt={q.pokemon.name}
+                      src={q.imageUrl}
+                      alt={q.name}
                       className="w-12 h-12 object-contain"
                     />
                   ) : (
@@ -144,15 +144,15 @@ export default function MultiplayerResults({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bangers text-sm text-blue-400 shrink-0">#{i + 1}</span>
                     <span className="font-bangers text-lg text-white capitalize leading-none">
-                      {q.pokemon?.name ?? '?'}
+                      {q.name}
                     </span>
-                    {q.winnerPhase && (
+                    {q.winnerName && (
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-lg shrink-0 ${
-                        q.winnerPhase === 'silhouette'
+                        q.winnerPoints === 5
                           ? 'bg-yellow-400/20 text-yellow-300'
                           : 'bg-sky-400/20 text-sky-300'
                       }`}>
-                        {q.winnerPhase === 'silhouette' ? 'Silhouette' : 'Revealed'}
+                        {q.winnerPoints === 5 ? 'Silhouette' : 'Revealed'}
                       </span>
                     )}
                   </div>

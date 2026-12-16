@@ -37,7 +37,7 @@ export default function PokemonImage({ pokemon, showSilhouette }) {
                 <motion.img
                   key="revealed"
                   src={pokemon.image_url}
-                  alt={pokemon.name}
+                  alt={pokemon.name ?? 'Unnamed Pokémon'}
                   decoding="async"
                   className="w-48 h-48 md:w-64 md:h-64 object-contain"
                   initial={{ opacity: 0, scale: 0.8 }}
@@ -53,7 +53,7 @@ export default function PokemonImage({ pokemon, showSilhouette }) {
 
       {/* Pokemon number badge (only when revealed) */}
       <AnimatePresence>
-        {!showSilhouette && pokemon && (
+        {!showSilhouette && pokemon?.number && (
           <motion.span
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}

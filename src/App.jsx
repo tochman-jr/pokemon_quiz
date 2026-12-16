@@ -44,7 +44,7 @@ function PlayerApp() {
   }, [])
 
   useEffect(() => {
-    introAudioRef.current = new Audio('/whos-that-pokemon_.mp3')
+    introAudioRef.current = new Audio(`${import.meta.env.BASE_URL}whos-that-pokemon_.mp3`)
     introAudioRef.current.volume = 0.5
   }, [])
 
@@ -82,6 +82,7 @@ function PlayerApp() {
     bestScore,
     streakMilestone,
     roundComplete,
+    isNewBest,
     gameMode,
     setGameMode,
     options,
@@ -93,7 +94,7 @@ function PlayerApp() {
 
   return (
     <div className="min-h-screen bg-poke-navy flex flex-col font-nunito">
-      <Header score={mode === 'multi' ? multi.myScore : score} streak={streak} />
+      <Header score={mode === 'multi' ? multi.myScore : score} streak={mode === 'multi' ? 0 : streak} />
 
       {/* ── STREAK MILESTONE OVERLAY ── */}
       <AnimatePresence>
@@ -178,7 +179,7 @@ function PlayerApp() {
                   </motion.div>
                 ) : roundComplete ? (
                   <motion.div key="summary" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="w-full">
-                    <SoloSummary score={score} accuracy={accuracy} bestScore={bestScore} onPlayAgain={startNewRound} onMenu={() => { exitGame(); setMode(null) }} />
+                    <SoloSummary score={score} accuracy={accuracy} bestScore={bestScore} isNewBest={isNewBest} onPlayAgain={startNewRound} onMenu={() => { exitGame(); setMode(null) }} />
                   </motion.div>
                 ) : (
                   <motion.div key="game" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="w-full">
@@ -202,9 +203,10 @@ function PlayerApp() {
               <MultiplayerHome
                 key="mphome"
                 onCreate={multi.createRoom}
-                onJoin={(name, code) => { setJoinCode(null); multi.joinRoom(name, code) }}
+                onJoin={multi.joinRoom}
                 onBack={() => { setJoinCode(null); setMode(null) }}
                 initialCode={joinCode}
+                loading={multi.loading}
               />
             )}
             {multi.screen === 'lobby' && (
@@ -220,6 +222,8 @@ function PlayerApp() {
                 generation={multi.generation}
                 onSetGeneration={multi.setGeneration}
                 onStart={multi.startGame}
+                onLeave={multi.leaveRoom}
+                loading={multi.loading}
               />
             )}
             {multi.screen === 'game' && (
@@ -234,27 +238,27 @@ function PlayerApp() {
                 answered={multi.answered}
                 firstCorrect={multi.firstCorrect}
                 players={multi.players}
-                playerName={multi.playerName}
+                userId={multi.userId}
                 isHost={multi.isHost}
                 onSubmit={multi.submitAnswer}
                 onReveal={multi.revealImage}
                 onSkip={multi.skipQuestion}
                 onQuit={multi.quitGame}
+                onLeave={multi.leaveRoom}
                 questionIndex={multi.questionIndex}
                 gameMode={multi.gameMode}
                 options={multi.options}
-                hostLeft={multi.hostLeft}
               />
             )}
             {multi.screen === 'results' && (
               <MultiplayerResults
                 key="mpresults"
                 players={multi.players}
-                playerName={multi.playerName}
+                userId={multi.userId}
                 gameHistory={multi.gameHistory}
                 isHost={multi.isHost}
-                onPlayAgain={() => multi.setScreen('lobby')}
-                onBackToMenu={() => setMode(null)}
+                onPlayAgain={multi.playAgain}
+                onBackToMenu={() => { multi.leaveRoom(); setJoinCode(null); setMode(null) }}
               />
             )}
           </AnimatePresence>
@@ -266,9 +270,7 @@ function PlayerApp() {
 
 // ── Solo Round Summary ────────────────────────────────────────────────────────
 
-function SoloSummary({ score, accuracy, bestScore, onPlayAgain, onMenu }) {
-  const isNewBest = score.points > 0 && score.points >= (bestScore?.points ?? 0)
-
+function SoloSummary({ score, accuracy, bestScore, isNewBest, onPlayAgain, onMenu }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}

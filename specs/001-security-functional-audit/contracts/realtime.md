@@ -14,26 +14,27 @@ never from the body.
 | `join` | `code`, `name` | Anyone, if the room exists and is not full | `state` |
 | `state` | `roomId` | Member | `state`, for reconnecting |
 | `start` | `roomId`, `mode`, `generation`, `questionCount` | Host | `state` |
-| `answer` | `roomId`, `questionId`, `text` | Playing member, once, before close | `isCorrect`, `points` |
-| `reveal` | `roomId`, `questionId` | Host | none |
-| `advance` | `roomId`, `questionIndex` | Any member after close; the host at any time (skip) | none |
-| `end` | `roomId` | Host | none |
+| `answer` | `roomId`, `questionId`, `text` | Playing member, once, before close | `state` and `result`: `isCorrect`, `points`, `name` |
+| `reveal` | `roomId`, `questionIndex` | Host | `state` |
+| `advance` | `roomId`, `questionIndex`, `phase` | Any member when time is up; the host at any time (skip) | `state` |
+| `end` | `roomId` | Host | `state` |
 | `leave` | `roomId` | Member | none |
 
 Errors return status 400, 403, 404 or 409 and `{ "error": "<code>" }`, with one of the codes `invalid`,
-`not_allowed`, `room_not_found`, `room_full`, `already_answered`, `question_closed`.
+`not_allowed`, `room_not_found`, `room_full`, `already_answered`, `question_closed`, `too_many_rooms`, `no_players`,
+`no_content`. A missing or invalid session returns 401.
 
 ## Updates: private channel `quiz:<Room.id>`, event `state`
 
 After each change, the function broadcasts the complete public state. Clients replace what they have:
 
-- room: `id`, `code`, `host_id`, `status`, `mode`, `question_index`, total questions
-- players: `user_id`, `name`, score, number correct, and whether they have answered the current question
-- question: `id`, `image_url`, `options`, `reveals_at`, `closes_at`, `winner_id`, plus the Pokémon's
-  `name` and `number` only after the image is revealed and the question is closed
-- `history`, only when `status` is `finished`
+- `room`: `id`, `code`, `hostId`, `status`, `mode`
+- `players`: `id`, `name`, `points`, `correct`, `total`, `answered`
+- `question`, only while playing: `id`, `index`, `total`, `phase`, `imageUrl`, `options`, `revealsAt`, `closesAt`,
+  `nextAt`, `winnerName`, plus `name`, `number` and `nextImageUrl` only when the question has closed
+- `history`, only when finished
 - `version`: goes up on every change; clients ignore an older version
-- `server_time`: lets clients correct their clocks for countdowns
+- `serverTime`: lets clients correct their clocks for countdowns
 
 ## Access rules
 

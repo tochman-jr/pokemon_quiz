@@ -28,7 +28,7 @@ stores state in Postgres and broadcasts it over a private Realtime channel. That
 
 **Performance Goals**: Not set by the owner; no performance work is planned
 
-**Constraints**: No self-run server; must not affect Sector 66, which shares the project; works under a sub-path; legacy Supabase keys end with 2026
+**Constraints**: No self-run server; must not affect other contents of the Supabase project; works under a sub-path; legacy Supabase keys end with 2026
 
 **Scale/Scope**: Up to 20 players per room, 251 Pokémon
 
